@@ -10,7 +10,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminConsole, AdminMemorySession } from './components/admin/AdminConsole';
 import { HallOfFameCarousel } from './components/HallOfFameCarousel';
 import { LeaderboardAndMatches } from './components/LeaderboardAndMatches';
@@ -50,6 +50,7 @@ import {
   Tournament,
 } from './data/arenaxData';
 import {
+  auth,
   ensureUserWalletInFirestore,
   fetchPlayerBadgeFromFirestore,
   getOrCreatePersistentDeviceId,
@@ -462,8 +463,10 @@ export default function App() {
   const fetchPlayerProfileBadge = useCallback(async (uid?: string, devId?: string) => {
     if (!uid || !devId) return;
     try {
+      if (auth.currentUser?.uid !== uid) return;
       const res = await fetch(
-        `/api/auth/profile?googleUid=${encodeURIComponent(uid)}&deviceId=${encodeURIComponent(devId)}`
+        `/api/auth/profile?googleUid=${encodeURIComponent(uid)}&deviceId=${encodeURIComponent(devId)}`,
+        { headers: { Authorization: `Bearer ${await auth.currentUser.getIdToken()}` } }
       );
       if (res.ok) {
         const data = (await res.json()) as {
@@ -530,7 +533,7 @@ export default function App() {
     }
   }, []);
 
-  const verifyGoogleAccountWithDevice = useCallback(
+  const verifySession = useCallback(
     async (
       fbUser: {
         uid: string;
@@ -558,7 +561,11 @@ export default function App() {
             deviceId: activeDeviceId,
           }),
         });
+        if (!res.headers.get('content-type')?.includes('application/json')) {
+          throw new Error(`ArenaX login service unavailable (HTTP ${res.status}). Please try again later.`);
+        }
         const data = (await res.json()) as {
+          firestoreSynced?: boolean;
           error?: string;
           reason?: string;
           locked?: boolean;
@@ -601,7 +608,8 @@ export default function App() {
           return false;
         }
 
-        const fsCheck = await verifyAndBindDeviceInFirestore(
+        if (auth.currentUser?.uid !== fbUser.uid) return false;
+        const fsCheck = data.firestoreSynced ? { ok: true, message: undefined } : await verifyAndBindDeviceInFirestore(
           fbUser as Parameters<typeof verifyAndBindDeviceInFirestore>[0],
           activeDeviceId
         );
@@ -660,7 +668,7 @@ export default function App() {
           }
         } else {
           setProfile((prev) => {
-            if (prev && prev.googleUid === fbUser.uid) {
+            if (!data.firestoreSynced && prev && prev.googleUid === fbUser.uid) {
               return prev;
             }
             try {
@@ -671,9 +679,12 @@ export default function App() {
             return null;
           });
         }
+        setAuthMode(mode => mode ? (data.profile ? null : 'signup') : null);
         void fetchPublicSiteState();
         return true;
       } catch (err) {
+        await signOutFirebase().catch(() => undefined);
+        setAuthMode('login');
         setAuthError(
           err instanceof Error ? err.message : 'Unable to verify Google device binding.'
         );
@@ -681,6 +692,21 @@ export default function App() {
       }
     },
     [fetchPlayerProfileBadge, fetchPlayerWallet, fetchPublicSiteState]
+  );
+
+  const pendingSessions = useRef(new Map<string, Promise<boolean>>());
+  const verifyGoogleAccountWithDevice = useCallback(
+    (user: Parameters<typeof verifySession>[0], devId: string) => {
+      const key = user.uid + ':' + devId;
+      const existing = pendingSessions.current.get(key);
+      if (existing) return existing;
+      const request = verifySession(user, devId).finally(() => {
+        pendingSessions.current.delete(key);
+      });
+      pendingSessions.current.set(key, request);
+      return request;
+    },
+    [verifySession]
   );
 
   useEffect(() => {
@@ -1060,7 +1086,9 @@ export default function App() {
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: string }).code)
           : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(`Google login is disabled for ${window.location.hostname}. The site owner must add this host to Firebase Authorized domains.`);
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setAuthError('Google sign-in popup was closed before completing verification.');
       } else {
         setAuthError(
@@ -1079,9 +1107,10 @@ export default function App() {
     }
     const activeDevId = deviceId || (await getOrCreatePersistentDeviceId());
     try {
+      if (auth.currentUser?.uid !== googleUser.uid) throw new Error('Please sign in again.');
       const res = await fetch('/api/auth/profile', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await auth.currentUser.getIdToken()}` },
         body: JSON.stringify({
           googleUid: googleUser.uid,
           email: googleUser.email,
@@ -1094,7 +1123,7 @@ export default function App() {
           bio: nextProfile.bio,
         }),
       });
-      const data = (await res.json()) as { error?: string; profile?: PlayerProfile };
+      const data = (await res.json()) as { error?: string; profile?: PlayerProfile; firestoreSynced?: boolean };
       if (!res.ok) {
         setAuthError(data.error || 'Unable to save verified player profile.');
         return false;
@@ -1123,7 +1152,7 @@ export default function App() {
       } catch {
         // ignore storage errors
       }
-      await syncPlayerProfileToFirestore(
+      if (!data.firestoreSynced) await syncPlayerProfileToFirestore(
         {
           uid: googleUser.uid,
           email: googleUser.email,

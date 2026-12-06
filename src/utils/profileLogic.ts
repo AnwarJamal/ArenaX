@@ -1,7 +1,7 @@
-import { PlayerProfile, RegisteredMatch, Tournament } from '../data/arenaxData';
-import { ManualPaymentSubmission } from './manualPaymentLogic';
-import { PaymentTransaction } from './paymentLogic';
-import { UserWalletSummary } from './walletLogic';
+import type { PlayerProfile, RegisteredMatch, Tournament } from '../data/arenaxData';
+import type { ManualPaymentSubmission } from './manualPaymentLogic';
+import type { PaymentTransaction } from './paymentLogic';
+import type { UserWalletSummary } from './walletLogic';
 
 export const TACTICAL_ROLES = [
   'Rusher',
