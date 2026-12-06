@@ -1,2 +1,2 @@
-import { playerAuth } from '../../backend/player-auth.mjs'
+import { playerAuth } from '../../backend/generated/player-auth.mjs'
 export default playerAuth('google-session')

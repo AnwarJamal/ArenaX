@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "build": "vite build",
+    "build": "vite build && npm run build:auth",
+    "build:auth": "esbuild backend/player-auth.mjs --bundle --platform=node --format=esm --packages=external --outfile=backend/generated/player-auth.mjs && node --test tests/player-api.test.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
