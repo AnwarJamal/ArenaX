@@ -1,0 +1,713 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized ArenaX administrator role record stored by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "tournament_manager", "moderator"]
+        },
+        "twoFactorEnabled": {
+          "type": "boolean"
+        },
+        "adultConfirmed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "twoFactorEnabled", "adultConfirmed", "createdAt", "updatedAt"]
+    },
+    "TournamentRecord": {
+      "title": "TournamentRecord",
+      "description": "Esports tournament configuration synchronized between Admin Panel and Public Website.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "gameId": {
+          "type": "string",
+          "enum": ["free-fire-max"]
+        },
+        "format": {
+          "type": "string",
+          "enum": ["Solo", "Duo", "Squad", "5v5"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "upcoming", "live", "completed", "cancelled"]
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "entryFeeInr": {
+          "type": "integer"
+        },
+        "maxSlots": {
+          "type": "integer"
+        },
+        "registeredSlots": {
+          "type": "integer"
+        },
+        "winnerSquad": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "gameId", "format", "status", "published", "entryFeeInr", "maxSlots", "registeredSlots", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Tournament round match, group, room credentials, and live score record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roundName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "groupName": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["upcoming", "live", "completed", "cancelled"]
+        },
+        "roomId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "passcode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "verifiedParticipantsOnly": {
+          "type": "boolean"
+        },
+        "winnerName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "winnerFormat": {
+          "type": "string",
+          "enum": ["Solo", "Duo", "Squad", "5v5"]
+        },
+        "runnerUpName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "winnerScoreline": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "tournamentId", "roundName", "groupName", "status", "verifiedParticipantsOnly", "updatedAt"]
+    },
+    "PlayerAccount": {
+      "title": "PlayerAccount",
+      "description": "Verified player identity, game UID, and account moderation status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ign": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "gameUid": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "boundDeviceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected", "suspended", "banned"]
+        },
+        "badge": {
+          "type": "string",
+          "enum": ["user", "staff", "owner"]
+        },
+        "badgeVerified": {
+          "type": "boolean"
+        },
+        "badgeVerifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "badgeGrantedBy": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "ign", "gameUid", "verificationStatus", "updatedAt"]
+    },
+    "DeviceBinding": {
+      "title": "DeviceBinding",
+      "description": "Strict 1-device-1-account lock mapping a persistent device identifier to a single verified Google UID.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "emailMasked": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["deviceId", "ownerUid", "emailMasked", "createdAt", "updatedAt"]
+    },
+    "TeamRecord": {
+      "title": "TeamRecord",
+      "description": "Registered esports team roster managed by captain and approved by staff.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "captainUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "suspended"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "captainUid", "status", "updatedAt"]
+    },
+    "PaymentTransactionRecord": {
+      "title": "PaymentTransactionRecord",
+      "description": "INR payment and refund tracking record (no raw card/PIN credentials).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["processing", "success", "failed", "cancelled", "pending", "refund_requested", "refunded", "refund_rejected"]
+        },
+        "amountInr": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerUid", "tournamentId", "referenceId", "status", "amountInr", "createdAt", "updatedAt"]
+    },
+    "LeaderboardResult": {
+      "title": "LeaderboardResult",
+      "description": "Published tournament leaderboard snapshot and score audit history.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "tournamentId", "published", "updatedByUid", "updatedAt"]
+    },
+    "PlayerReport": {
+      "title": "PlayerReport",
+      "description": "Rule violation report or ban appeal submitted by a player.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["cheating", "harassment", "score_dispute", "ban_appeal"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "under_review", "resolved", "dismissed"]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "reporterUid", "type", "status", "summary", "createdAt", "updatedAt"]
+    },
+    "AnnouncementRecord": {
+      "title": "AnnouncementRecord",
+      "description": "Tournament announcement or participant notification.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["announcement", "registration", "room_credentials", "reminder", "results"]
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "category", "published", "createdAt"]
+    },
+    "WebsiteConfig": {
+      "title": "WebsiteConfig",
+      "description": "Public ArenaX branding, hero banner, supported games, FAQs, and sponsor ad settings.",
+      "type": "object",
+      "properties": {
+        "brandName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "heroHeadline": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["brandName", "heroHeadline", "contactEmail", "updatedAt"]
+    },
+    "AuditLogRecord": {
+      "title": "AuditLogRecord",
+      "description": "Immutable administrator action audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["super_admin", "tournament_manager", "moderator"]
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "actorUid", "actorRole", "action", "createdAt"]
+    },
+    "WalletAccount": {
+      "title": "WalletAccount",
+      "description": "Verified player INR wallet account linked strictly to a single Google UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "balanceInr": {
+          "type": "integer"
+        },
+        "totalDepositedInr": {
+          "type": "integer"
+        },
+        "totalSpentInr": {
+          "type": "integer"
+        },
+        "totalRefundedInr": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "frozen"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "balanceInr", "totalDepositedInr", "totalSpentInr", "totalRefundedInr", "status", "updatedAt"]
+    },
+    "WalletLedgerEntry": {
+      "title": "WalletLedgerEntry",
+      "description": "Append-only INR wallet credit, tournament entry debit, and refund ledger entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["topup", "tournament_debit", "refund_credit", "admin_adjustment"]
+        },
+        "amountInr": {
+          "type": "integer"
+        },
+        "balanceBeforeInr": {
+          "type": "integer"
+        },
+        "balanceAfterInr": {
+          "type": "integer"
+        },
+        "referenceId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "method": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "pending", "failed", "cancelled"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "uid", "type", "amountInr", "balanceBeforeInr", "balanceAfterInr", "referenceId", "status", "description", "createdAt"]
+    },
+    "ManualMerchantConfig": {
+      "title": "ManualMerchantConfig",
+      "description": "Adult-verified merchant QR configuration (disabled by default until configured by Super Admin).",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "merchantName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "upiVpa": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "accountHolderLegalName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "adultAgeConfirmed": {
+          "type": "boolean"
+        },
+        "merchantKycVerified": {
+          "type": "boolean"
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["enabled", "merchantName", "upiVpa", "adultAgeConfirmed", "merchantKycVerified", "updatedAt"]
+    },
+    "ManualPaymentSubmission": {
+      "title": "ManualPaymentSubmission",
+      "description": "Player-submitted UPI QR payment proof pending Super Admin verification.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "transactionRef": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "normalizedRef": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "submittedAmountInr": {
+          "type": "integer"
+        },
+        "proofImageUrl": {
+          "type": "string",
+          "maxLength": 800000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"]
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerUid", "tournamentId", "transactionRef", "normalizedRef", "submittedAmountInr", "proofImageUrl", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator RBAC role documents readable by staff and writable only by Super Admin."
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/TournamentRecord" },
+      "description": "Published tournaments visible publicly; drafts and mutations restricted to Tournament Managers and Super Admins."
+    },
+    "/tournaments/{tournamentId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Subcollection of tournament matches; room credentials gated to verified participants or staff."
+    },
+    "/players/{playerUid}": {
+      "schema": { "$ref": "#/entities/PlayerAccount" },
+      "description": "Player verification and moderation state; private reads restricted to owner or staff."
+    },
+    "/deviceBindings/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceBinding" },
+      "description": "Single-account-per-device binding enforced by rules and backend; readable by bound owner or staff."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/TeamRecord" },
+      "description": "Team rosters and member approvals."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/PaymentTransactionRecord" },
+      "description": "Payment and refund ledger; owners may read own receipts and request refunds, Super Admins manage all transactions."
+    },
+    "/leaderboardResults/{resultId}": {
+      "schema": { "$ref": "#/entities/LeaderboardResult" },
+      "description": "Published rankings and score correction audit records."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/PlayerReport" },
+      "description": "Player reports and ban appeals."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/AnnouncementRecord" },
+      "description": "Published announcements and tournament notifications."
+    },
+    "/websiteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/WebsiteConfig" },
+      "description": "Public website branding, banners, FAQs, and featured config."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogRecord" },
+      "description": "Append-only administrator action audit logs."
+    },
+    "/wallets/{walletUid}": {
+      "schema": { "$ref": "#/entities/WalletAccount" },
+      "description": "Player INR wallet balances readable by owner or Super Admin; client balance inflation blocked."
+    },
+    "/wallets/{walletUid}/ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/WalletLedgerEntry" },
+      "description": "Immutable per-player wallet transaction ledger."
+    },
+    "/manualMerchantConfig/{configId}": {
+      "schema": { "$ref": "#/entities/ManualMerchantConfig" },
+      "description": "Adult-verified manual UPI QR merchant configuration; writable only by Super Admin."
+    },
+    "/manualPayments/{submissionId}": {
+      "schema": { "$ref": "#/entities/ManualPaymentSubmission" },
+      "description": "Manual UPI QR payment proof submissions; players create pending proofs, Super Admins approve or reject."
+    }
+  }
+}

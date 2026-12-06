@@ -1,0 +1,6 @@
+{
+  "name": "ArenaX — Competitive Esports Tournaments",
+  "description": "Daily verified Free Fire MAX scrims and sponsored esports tournaments on ArenaX.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

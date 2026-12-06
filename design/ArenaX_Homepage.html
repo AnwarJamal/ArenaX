@@ -1,0 +1,652 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ArenaX — Competitive Esports Tournaments</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="39f50dae6cd4ee0f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#B4A5FF',
+        'on-primary': '#23126B',
+        'primary-container': '#5B3DF5',
+        'on-primary-container': '#FFFFFF',
+        'secondary': '#FF9F7A',
+        'on-secondary': '#4A1806',
+        'secondary-container': '#E85D2A',
+        'on-secondary-container': '#1F0A03',
+        'tertiary': '#38C6D9',
+        'on-tertiary': '#002B31',
+        'tertiary-container': '#157A87',
+        'on-tertiary-container': '#E6FAFC',
+        'error': '#F47286',
+        'on-error': '#470815',
+        'error-container': '#9E1C35',
+        'on-error-container': '#FFE3E8',
+        'success': '#34D399',
+        'on-success': '#052E1E',
+        'warning': '#F5B700',
+        'on-warning': '#2E2100',
+        'background': '#111116',
+        'on-background': '#F2F0FA',
+        'surface': '#15151C',
+        'surface-dim': '#111116',
+        'surface-bright': '#363647',
+        'surface-container-lowest': '#111116',
+        'surface-container-low': '#191922',
+        'surface-container': '#22222E',
+        'surface-container-high': '#2D2D3D',
+        'surface-container-highest': '#363647',
+        'on-surface': '#F2F0FA',
+        'surface-variant': '#3A3A4F',
+        'on-surface-variant': '#D0CEE0',
+        'outline': '#9B98B0',
+        'outline-variant': '#52506B',
+        'inverse-surface': '#F2F0FA',
+        'inverse-on-surface': '#22222E',
+        'inverse-primary': '#5B3DF5',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Syne"', 'sans-serif'],
+        'headline': ['"Syne"', 'sans-serif'],
+        'title': ['"Montserrat"', 'sans-serif'],
+        'body': ['"Montserrat"', 'sans-serif'],
+        'label': ['"Montserrat"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['54px', { lineHeight: '60px', letterSpacing: '-1.4px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.8px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '800' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '15px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'card-hover': '200ms',
+        'surface-enter': '260ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-hover': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'card-hover': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500&amp;family=Montserrat:wght@500;600;700&amp;family=Syne:wght@700;800&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased selection:bg-primary-container selection:text-on-primary-container">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Sticky Glassmorphism Navigation -->
+    <header class="sticky top-0 z-50 bg-surface-container-lowest/85 backdrop-blur-md border-b-2 border-primary-container/60">
+      <div class="max-w-[1280px] mx-auto px-gutter-lg h-16 flex items-center justify-between gap-gutter-lg">
+        <a href="#top" class="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary rounded">
+          <span class="w-9 h-9 rounded bg-primary-container border-2 border-tertiary flex items-center justify-center shadow-[2px_2px_0_0] shadow-tertiary">
+            <i data-lucide="crosshair" class="w-5 h-5 text-on-primary-container" aria-hidden="true"></i>
+          </span>
+          <span data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface tracking-tight">ARENA<span class="text-tertiary">X</span></span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-gutter-xl">
+          <a href="#tournaments" class="font-label text-label-lg text-on-surface-variant hover:text-tertiary transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Tournaments</span>
+          </a>
+          <a href="#leaderboard" class="font-label text-label-lg text-on-surface-variant hover:text-tertiary transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Leaderboard</span>
+          </a>
+          <a href="#my-matches" class="font-label text-label-lg text-on-surface-variant hover:text-tertiary transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">My Matches</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <!-- COMPONENT: button-tertiary -->
+          <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Login</span>
+          </button>
+
+          <!-- COMPONENT: button-primary -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md sm:px-gutter-lg py-2.5 rounded bg-primary-container text-on-primary-container border-2 border-tertiary shadow-[3px_3px_0_0] shadow-tertiary hover:translate-x-[1px] hover:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary transition-transform duration-state-change ease-state-change whitespace-nowrap">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sign Up</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1 flex flex-col gap-section pb-section">
+
+      <!-- Cinematic Esports Hero Section -->
+      <section class="relative overflow-hidden border-b-2 border-outline-variant/40 bg-surface-container-lowest">
+        <div class="max-w-[1280px] mx-auto px-gutter-lg py-gutter-xl lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-6 flex flex-col gap-gutter-lg z-10">
+            <div class="inline-flex items-center gap-gutter-md self-start">
+              <!-- COMPONENT: badge-status -->
+              <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="-rotate-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container border-2 border-warning shadow-[2px_2px_0_0] shadow-warning">
+                <i data-lucide="radio" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md">SEASON 04 OPEN</span>
+              </span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success tabular-nums">18 LIVE BRACKETS</span>
+            </div>
+
+            <h1 data-design-text-token="display-lg" class="font-headline text-display-lg text-on-surface text-balance">
+              Compete for Glory Across Every Arena
+            </h1>
+
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty">
+              Daily verified scrims and high-stakes tournaments for Free Fire MAX, BGMI, Valorant, and Call of Duty Mobile. Instant room credentials, anti-cheat marshals, and 24-hour payouts.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-gutter-md">
+              <!-- COMPONENT: button-with-icon -->
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary-container text-on-primary-container border-2 border-tertiary shadow-[4px_4px_0_0] shadow-tertiary hover:translate-x-[1px] hover:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary transition-transform duration-state-change ease-state-change">
+                <i data-lucide="swords" class="w-4 h-4" aria-hidden="true"></i>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Browse Tournaments</span>
+              </button>
+
+              <!-- COMPONENT: button-secondary -->
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-surface-container-high text-on-surface border-2 border-primary-container shadow-[4px_4px_0_0] shadow-primary-container hover:border-tertiary hover:text-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">View Leaderboard</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 relative">
+            <div class="relative rounded-lg overflow-hidden border-2 border-tertiary bg-surface-container shadow-[6px_6px_0_0] shadow-primary-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDeCRVRvy2SlRtjFTHEB8H69S5djpKZUHkRNZ66GcFk-8MzDfVLZPmzzRRmdaXKcHF_biJYUUyu00su9j6kozlaURPyqxQkhGJxBjZnha5G4LwBW2NaaAgnGpfiAfV4HI2oyMj1_sSgHOi2NApJiX4hdpA0OGJDYBbr1ZWFpQu1z8TZCAZYAQbOCGhe8dEiE48MU321DPqzqD3-_yLC5CIqAAj9Ed76FnnYxVRczWE9CadsKWKmgkG-3OGj" alt="ArenaX futuristic esports tournament stage" class="w-full h-[360px] object-cover" data-stitch-original-src="6d78243302d5afce===../../images/hero_arena_stage.jpg">
+              <div class="absolute inset-x-0 bottom-0 p-gutter-lg bg-surface-container-lowest/90 backdrop-blur-md border-t-2 border-tertiary/60 flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-secondary">FEATURED MAJOR • BGMI SQUAD</span>
+                  <p data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">ArenaX Pro Invitational S4</p>
+                </div>
+                <div class="flex items-center gap-gutter-md">
+                  <div class="flex flex-col items-end">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-outline">STARTS IN</span>
+                    <span id="hero-countdown" data-design-text-token="mono-md" class="font-mono text-mono-md text-tertiary tabular-nums">02h 14m 38s</span>
+                  </div>
+                  <button type="button" class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-secondary-container text-on-secondary-container border-2 border-warning shadow-[3px_3px_0_0] shadow-warning hover:opacity-95 transition-opacity duration-state-change">
+                    <span data-design-text-token="label-lg" class="font-label text-label-lg">Join Now</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Featured Tournaments with Countdown Timers -->
+      <section class="max-w-[1280px] w-full mx-auto px-gutter-lg flex flex-col gap-gutter-lg">
+        <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Featured Tournaments</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">High-stakes verified brackets locking soon. Reserve your squad slot before check-in closes.</p>
+          </div>
+          <a href="#tournaments" class="inline-flex items-center gap-1.5 font-label text-label-lg text-tertiary hover:underline">
+            <span data-design-text-token="label-lg">All Tournaments</span>
+            <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+          <!-- Featured Card 1 -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-surface-container/90 backdrop-blur-md border border-outline-variant/50 hover:border-primary-container rounded-md overflow-hidden flex flex-col justify-between transition-colors duration-card-hover ease-card-hover">
+            <div>
+              <div class="relative">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrB9Jl2EAM_OY2UozjvuiS6Sf5Dg9JyAkOwrzcdAshbMEpx2PApPFt__vh3y4pe0MfRZK-eK_f9xss5ofA3z3hD9abJW52QstK8sonoUgM-V9Iff1FtI5QCXTx3v8q20okFW1nsC38yEK5P2Re27OQn-ynBrNWy4bCEL2rhx2RI7LDCLvWK4zu1gThsWz9uJJPGjgj4nIkH4cFJF2BGpGVLBa0v9xBFftBsn53ju9xoGZzmBVYj2Gv3ZbPaC" alt="Free Fire MAX Apex Clash Series" class="w-full h-44 object-cover" data-stitch-original-src="bebc6d710fe4169d===../../images/game_freefire_max.jpg">
+                <div class="absolute top-3 left-3 flex items-center gap-2">
+                  <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center px-2.5 py-1 rounded-full bg-surface-container-lowest/90 text-success border border-success/40">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">FREE ENTRY</span>
+                  </span>
+                </div>
+                <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-surface-container-lowest/90 border border-outline-variant/60">
+                  <span data-countdown="7845" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-tertiary tabular-nums">02:10:45</span>
+                </div>
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-gutter-md">
+                <header class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-tertiary">FREE FIRE MAX • SQUAD</span>
+                  <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Apex Clash Series S4</h3>
+                </header>
+                <div class="flex items-center justify-between text-body-md text-on-surface-variant">
+                  <span data-design-text-token="body-md">Dec 01 • 20:00 IST</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary tabular-nums">$2,500 Pool</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Registration</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">42 / 48 Slots</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                    <div class="h-full bg-primary-container rounded-full w-[87%]"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <footer class="px-gutter-lg pb-gutter-lg pt-gutter-sm border-t border-outline-variant/30 flex items-center justify-between gap-gutter-md">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-outline">Bermuda + Purgatory</span>
+              <button type="button" class="inline-flex items-center justify-center px-gutter-md py-2 rounded bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Join Tournament</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- Featured Card 2 -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-surface-container/90 backdrop-blur-md border border-outline-variant/50 hover:border-primary-container rounded-md overflow-hidden flex flex-col justify-between transition-colors duration-card-hover ease-card-hover">
+            <div>
+              <div class="relative">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDN_UOeaCxjjoeFCWEW4jWJUM_XJVw4Mss7TBF57EV3-STvZrHSvQIjwGib99vlQr-niAEZ-DtddtNtzzHT_AGq0Te9LeQYjKRtkhEbvu4D3kY_WDoR48iSbEdQUekHZ_YrVO_O1xpQ5WBhIc-K2EdsU6-DyN-PQOyM6s9E3L1rE--XPBK1xdERFVA7ruWTTOoWc7Uzwrxr-Z-WG3jsUubFM2JENc0bfwG4MmrsFuXBrZtnaWVDhyI" alt="Valorant Cyber Surge Cup" class="w-full h-44 object-cover" data-stitch-original-src="db6c816fcc2ec19f===../../images/game_valorant.jpg">
+                <div class="absolute top-3 left-3">
+                  <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="-rotate-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container border-2 border-warning shadow-[2px_2px_0_0] shadow-warning">
+                    <i data-lucide="radio" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">LIVE CHECK-IN</span>
+                  </span>
+                </div>
+                <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-surface-container-lowest/90 border border-outline-variant/60">
+                  <span data-countdown="1920" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary tabular-nums">00:32:00</span>
+                </div>
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-gutter-md">
+                <header class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-tertiary">VALORANT • 5V5 SQUAD</span>
+                  <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Cyber Surge Spike Cup</h3>
+                </header>
+                <div class="flex items-center justify-between text-body-md text-on-surface-variant">
+                  <span data-design-text-token="body-md">Dec 01 • 18:30 IST</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary tabular-nums">$5,000 Pool</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Registration</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">30 / 32 Teams</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                    <div class="h-full bg-secondary-container rounded-full w-[94%]"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <footer class="px-gutter-lg pb-gutter-lg pt-gutter-sm border-t border-outline-variant/30 flex items-center justify-between gap-gutter-md">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-outline">Single Elimination</span>
+              <button type="button" class="inline-flex items-center justify-center px-gutter-md py-2 rounded bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Join Tournament</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- Featured Card 3 -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-surface-container/90 backdrop-blur-md border border-outline-variant/50 hover:border-primary-container rounded-md overflow-hidden flex flex-col justify-between transition-colors duration-card-hover ease-card-hover">
+            <div>
+              <div class="relative">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBJMXIL16osFFrBco9YcGjV6aTbo47AZQ10zbuIcodJ0TlXHeBK4Pjx_QGIVkn3Qczqqm_XXeZNRXG0q9cuFz0ZNpwoCfAqAtsWVkrtUkwuVkezScYENytiNmm7WeNIJ_OoOXYTIcIevs72Tg1dx0i5g1vM0ST9eivDy0CjHRgiKrkvNvXBs7NCB0L0WksJ_KJvrHsRQ8um57vYZ3C-OR45tE8yJYQ-0fSWLSI-p-B7mgjsbSjxmOoZBdU" alt="Call of Duty Mobile Strike Operations" class="w-full h-44 object-cover" data-stitch-original-src="e1d6b15b07acd2bc===../../images/game_cod_mobile.jpg">
+                <div class="absolute top-3 left-3">
+                  <span data-component-id="badge-upcoming" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center px-2.5 py-1 rounded-full bg-tertiary-container text-on-tertiary-container">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">UPCOMING</span>
+                  </span>
+                </div>
+                <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-surface-container-lowest/90 border border-outline-variant/60">
+                  <span data-countdown="18400" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-tertiary tabular-nums">05:06:40</span>
+                </div>
+              </div>
+              <div class="p-gutter-lg flex flex-col gap-gutter-md">
+                <header class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-tertiary">COD MOBILE • DUO</span>
+                  <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Blackout Strike Duo Open</h3>
+                </header>
+                <div class="flex items-center justify-between text-body-md text-on-surface-variant">
+                  <span data-design-text-token="body-md">Dec 02 • 21:00 IST</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary tabular-nums">$1,500 Pool</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Registration</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">28 / 50 Duos</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                    <div class="h-full bg-tertiary rounded-full w-[56%]"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <footer class="px-gutter-lg pb-gutter-lg pt-gutter-sm border-t border-outline-variant/30 flex items-center justify-between gap-gutter-md">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-outline">Search &amp; Destroy</span>
+              <button type="button" class="inline-flex items-center justify-center px-gutter-md py-2 rounded bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Join Tournament</span>
+              </button>
+            </footer>
+          </article>
+        </div>
+      </section>
+
+      <!-- Upcoming, Live, and Completed Tournament Feed -->
+      <section id="tournaments" class="max-w-[1280px] w-full mx-auto px-gutter-lg flex flex-col gap-gutter-lg">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Tournament Schedule</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Switch between live lobbies, upcoming brackets, and verified match results.</p>
+          </div>
+        </div>
+
+        <!-- COMPONENT: tabs-horizontal -->
+        <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="flex flex-col gap-gutter-lg">
+          <div role="tablist" aria-label="Tournament status" class="inline-flex self-start items-center gap-gutter-xs p-1 rounded bg-surface-container-low border border-outline-variant/50">
+            <button role="tab" id="tab-live" aria-selected="true" aria-controls="panel-live" tabindex="0" data-tab-target="panel-live" class="px-gutter-md py-2 rounded bg-primary-container text-on-primary-container transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Live (4)</span>
+            </button>
+            <button role="tab" id="tab-upcoming" aria-selected="false" aria-controls="panel-upcoming" tabindex="-1" data-tab-target="panel-upcoming" class="px-gutter-md py-2 rounded text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Upcoming (12)</span>
+            </button>
+            <button role="tab" id="tab-completed" aria-selected="false" aria-controls="panel-completed" tabindex="-1" data-tab-target="panel-completed" class="px-gutter-md py-2 rounded text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Completed</span>
+            </button>
+          </div>
+
+          <!-- Live Panel -->
+          <div role="tabpanel" id="panel-live" aria-labelledby="tab-live" tabindex="0" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            <div class="p-gutter-lg rounded-md bg-surface-container border border-outline-variant/50 flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md" data-design-text-token="label-md">LIVE</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-tertiary">BGMI • SQUAD</span>
+                </div>
+                <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Erangel Night Scrim #19</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">Round 2 of 4 • 64 Players Alive</p>
+              </div>
+              <button type="button" class="px-gutter-md py-2 rounded bg-surface-container-high border border-outline-variant hover:border-tertiary text-on-surface font-label text-label-lg transition-colors duration-state-change" data-design-text-token="label-lg">
+                Watch Standings
+              </button>
+            </div>
+
+            <div class="p-gutter-lg rounded-md bg-surface-container border border-outline-variant/50 flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md" data-design-text-token="label-md">LIVE</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-tertiary">FREE FIRE MAX • SOLO</span>
+                </div>
+                <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Kalahari Solo Showdown</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">Finals Lobby • $400 Pool</p>
+              </div>
+              <button type="button" class="px-gutter-md py-2 rounded bg-surface-container-high border border-outline-variant hover:border-tertiary text-on-surface font-label text-label-lg transition-colors duration-state-change" data-design-text-token="label-lg">
+                Watch Standings
+              </button>
+            </div>
+          </div>
+
+          <!-- Upcoming Panel -->
+          <div role="tabpanel" id="panel-upcoming" aria-labelledby="tab-upcoming" tabindex="0" hidden class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            <div class="p-gutter-lg rounded-md bg-surface-container border border-outline-variant/50 flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-tertiary">BGMI • DUO • FREE ENTRY</span>
+                <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Sanhok Rush Duo Cup</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">Dec 03, 19:00 IST • 18/32 Slots</p>
+              </div>
+              <button type="button" class="px-gutter-md py-2 rounded bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary font-label text-label-lg transition-colors duration-state-change" data-design-text-token="label-lg">
+                Join Tournament
+              </button>
+            </div>
+
+            <div class="p-gutter-lg rounded-md bg-surface-container border border-outline-variant/50 flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-tertiary">VALORANT • 5V5</span>
+                <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Ascent Tactical Qualifier</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">Dec 05, 20:30 IST • 12/16 Teams</p>
+              </div>
+              <button type="button" class="px-gutter-md py-2 rounded bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary font-label text-label-lg transition-colors duration-state-change" data-design-text-token="label-lg">
+                Join Tournament
+              </button>
+            </div>
+          </div>
+
+          <!-- Completed Panel -->
+          <div role="tabpanel" id="panel-completed" aria-labelledby="tab-completed" tabindex="0" hidden class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            <div class="p-gutter-lg rounded-md bg-surface-container border border-outline-variant/50 flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-success">COMPLETED • VERIFIED</span>
+                <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">ArenaX Winter Clash S3</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">Winner: Team VANGUARD • $3,000 Paid</p>
+              </div>
+              <button type="button" class="px-gutter-md py-2 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-lg" data-design-text-token="label-lg">
+                Final Bracket
+              </button>
+            </div>
+
+            <div class="p-gutter-lg rounded-md bg-surface-container border border-outline-variant/50 flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-success">COMPLETED • VERIFIED</span>
+                <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">CODM Nuketown Series #8</h3>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">Winner: NOVA_ESP • $1,200 Paid</p>
+              </div>
+              <button type="button" class="px-gutter-md py-2 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-lg" data-design-text-token="label-lg">
+                Final Bracket
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Selection Cards -->
+      <section class="max-w-[1280px] w-full mx-auto px-gutter-lg flex flex-col gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Select Your Arena</h2>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Dedicated rulebooks, custom lobbies, and ranked leaderboards for every title.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+          <!-- COMPONENT: card-interactive -->
+          <a href="#tournaments" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full group bg-surface-container-low border border-outline-variant/50 hover:border-tertiary rounded-md overflow-hidden flex flex-col transition-colors duration-card-hover ease-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrB9Jl2EAM_OY2UozjvuiS6Sf5Dg9JyAkOwrzcdAshbMEpx2PApPFt__vh3y4pe0MfRZK-eK_f9xss5ofA3z3hD9abJW52QstK8sonoUgM-V9Iff1FtI5QCXTx3v8q20okFW1nsC38yEK5P2Re27OQn-ynBrNWy4bCEL2rhx2RI7LDCLvWK4zu1gThsWz9uJJPGjgj4nIkH4cFJF2BGpGVLBa0v9xBFftBsn53ju9xoGZzmBVYj2Gv3ZbPaC" alt="Free Fire MAX" class="w-full h-40 object-cover group-hover:scale-[1.02] transition-transform duration-card-hover ease-card-hover" data-stitch-original-src="bebc6d710fe4169d===../../images/game_freefire_max.jpg">
+            <div class="p-gutter-md flex flex-col gap-gutter-xs">
+              <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Free Fire MAX</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant tabular-nums">18 Active Tournaments</p>
+            </div>
+          </a>
+
+          <a href="#tournaments" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full group bg-surface-container-low border border-outline-variant/50 hover:border-tertiary rounded-md overflow-hidden flex flex-col transition-colors duration-card-hover ease-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBUlcgm5-4NeJTRMRpgai6mVLdn-hSjgEV6sOyKAqBpDkMxgNTeK1sRjuhbHN2DwSsxL-cUa6_sqWJYodSab8FYQnhZh-gapI2t_17fF7Lx3p6u3N-hsX9SqU7uHcWYVmCs4L4Kp3iDkMBEDH12QKgvJgevusa6i3l5ddl8nhna42JEHqioVXCtRZzCkhOpIkl8dq8O-7s45OVUuaFGiFmjeAa9U2xY0K-lMWmHZRJnkS50" alt="BGMI" class="w-full h-40 object-cover group-hover:scale-[1.02] transition-transform duration-card-hover ease-card-hover" data-stitch-original-src="e9385a1accd5a70e===../../images/game_bgmi.jpg">
+            <div class="p-gutter-md flex flex-col gap-gutter-xs">
+              <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">BGMI</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant tabular-nums">24 Active Tournaments</p>
+            </div>
+          </a>
+
+          <a href="#tournaments" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full group bg-surface-container-low border border-outline-variant/50 hover:border-tertiary rounded-md overflow-hidden flex flex-col transition-colors duration-card-hover ease-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDN_UOeaCxjjoeFCWEW4jWJUM_XJVw4Mss7TBF57EV3-STvZrHSvQIjwGib99vlQr-niAEZ-DtddtNtzzHT_AGq0Te9LeQYjKRtkhEbvu4D3kY_WDoR48iSbEdQUekHZ_YrVO_O1xpQ5WBhIc-K2EdsU6-DyN-PQOyM6s9E3L1rE--XPBK1xdERFVA7ruWTTOoWc7Uzwrxr-Z-WG3jsUubFM2JENc0bfwG4MmrsFuXBrZtnaWVDhyI" alt="Valorant" class="w-full h-40 object-cover group-hover:scale-[1.02] transition-transform duration-card-hover ease-card-hover" data-stitch-original-src="db6c816fcc2ec19f===../../images/game_valorant.jpg">
+            <div class="p-gutter-md flex flex-col gap-gutter-xs">
+              <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Valorant</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant tabular-nums">14 Active Tournaments</p>
+            </div>
+          </a>
+
+          <a href="#tournaments" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full group bg-surface-container-low border border-outline-variant/50 hover:border-tertiary rounded-md overflow-hidden flex flex-col transition-colors duration-card-hover ease-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBJMXIL16osFFrBco9YcGjV6aTbo47AZQ10zbuIcodJ0TlXHeBK4Pjx_QGIVkn3Qczqqm_XXeZNRXG0q9cuFz0ZNpwoCfAqAtsWVkrtUkwuVkezScYENytiNmm7WeNIJ_OoOXYTIcIevs72Tg1dx0i5g1vM0ST9eivDy0CjHRgiKrkvNvXBs7NCB0L0WksJ_KJvrHsRQ8um57vYZ3C-OR45tE8yJYQ-0fSWLSI-p-B7mgjsbSjxmOoZBdU" alt="Call of Duty Mobile" class="w-full h-40 object-cover group-hover:scale-[1.02] transition-transform duration-card-hover ease-card-hover" data-stitch-original-src="e1d6b15b07acd2bc===../../images/game_cod_mobile.jpg">
+            <div class="p-gutter-md flex flex-col gap-gutter-xs">
+              <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">COD Mobile</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant tabular-nums">11 Active Tournaments</p>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Community Statistics -->
+      <section class="max-w-[1280px] w-full mx-auto px-gutter-lg flex flex-col gap-gutter-lg">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container/80 backdrop-blur-md border border-outline-variant/50 rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <header class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">ACTIVE PLAYERS</span>
+              <i data-lucide="users" class="w-5 h-5 text-tertiary" aria-hidden="true"></i>
+            </header>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums">128,450</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container/80 backdrop-blur-md border border-outline-variant/50 rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <header class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">TOURNAMENTS HOSTED</span>
+              <i data-lucide="trophy" class="w-5 h-5 text-primary" aria-hidden="true"></i>
+            </header>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums">3,840</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container/80 backdrop-blur-md border border-outline-variant/50 rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <header class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">PRIZES DISTRIBUTED</span>
+              <i data-lucide="wallet" class="w-5 h-5 text-secondary" aria-hidden="true"></i>
+            </header>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-secondary tabular-nums">$420,800</p>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container/80 backdrop-blur-md border border-outline-variant/50 rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <header class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">DAILY MATCHES</span>
+              <i data-lucide="zap" class="w-5 h-5 text-tertiary" aria-hidden="true"></i>
+            </header>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums">1,240</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Tournament Rules & FAQ -->
+      <section class="max-w-[1280px] w-full mx-auto px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+        <div class="lg:col-span-4 flex flex-col gap-gutter-sm">
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Rules &amp; FAQ</h2>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Clear match integrity standards, lobby check-in windows, and verified payout timelines.</p>
+        </div>
+
+        <div class="lg:col-span-8">
+          <!-- COMPONENT: accordion-group -->
+          <div data-component-id="accordion-group" data-component-type="accordion" data-component-variant="group" class="flex flex-col gap-gutter-sm">
+            <details open class="group bg-surface-container border border-outline-variant/50 rounded-md overflow-hidden">
+              <summary class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md cursor-pointer list-none hover:bg-surface-container-high transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">How do Room IDs and Passcodes unlock?</span>
+                <i data-lucide="chevron-down" class="w-5 h-5 text-on-surface-variant group-open:rotate-180 transition-transform duration-state-change" aria-hidden="true"></i>
+              </summary>
+              <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-outline-variant/30">
+                <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Confirmed squad captains receive the Room ID and Passcode inside their Match Dashboard 15 minutes before lobby lock.</p>
+              </div>
+            </details>
+
+            <details class="group bg-surface-container border border-outline-variant/50 rounded-md overflow-hidden">
+              <summary class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md cursor-pointer list-none hover:bg-surface-container-high transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Are emulators allowed in mobile tournaments?</span>
+                <i data-lucide="chevron-down" class="w-5 h-5 text-on-surface-variant group-open:rotate-180 transition-transform duration-state-change" aria-hidden="true"></i>
+              </summary>
+              <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-outline-variant/30">
+                <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">No. Free Fire MAX, BGMI, and COD Mobile brackets are strictly handheld-only. Emulator detection results in instant disqualification.</p>
+              </div>
+            </details>
+
+            <details class="group bg-surface-container border border-outline-variant/50 rounded-md overflow-hidden">
+              <summary class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md cursor-pointer list-none hover:bg-surface-container-high transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">When are prize pools distributed?</span>
+                <i data-lucide="chevron-down" class="w-5 h-5 text-on-surface-variant group-open:rotate-180 transition-transform duration-state-change" aria-hidden="true"></i>
+              </summary>
+              <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-outline-variant/30">
+                <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Winnings are verified by match marshals and credited to player wallets within 24 hours of final standings lock.</p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-outline-variant/40 bg-surface-container-lowest">
+      <div class="max-w-[1280px] mx-auto px-gutter-lg py-gutter-xl flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">ARENA<span class="text-tertiary">X</span></span>
+          <span data-design-text-token="body-md" class="font-body text-body-md text-outline">© 2026 ArenaX Esports Platform</span>
+        </div>
+        <div class="flex items-center gap-gutter-lg">
+          <a href="#tournaments" class="font-label text-label-md text-on-surface-variant hover:text-on-surface" data-design-text-token="label-md">Fair Play Policy</a>
+          <a href="#tournaments" class="font-label text-label-md text-on-surface-variant hover:text-on-surface" data-design-text-token="label-md">Support</a>
+          <a href="#tournaments" class="font-label text-label-md text-on-surface-variant hover:text-on-surface" data-design-text-token="label-md">Terms</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    // Interactive Tabs
+    document.querySelectorAll('[role="tab"]').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const list = tab.closest('[role="tablist"]');
+        const container = tab.closest('[data-component-type="tabs"]');
+        list.querySelectorAll('[role="tab"]').forEach(t => {
+          t.setAttribute('aria-selected', 'false');
+          t.setAttribute('tabindex', '-1');
+          t.classList.remove('bg-primary-container', 'text-on-primary-container');
+          t.classList.add('text-on-surface-variant');
+        });
+        tab.setAttribute('aria-selected', 'true');
+        tab.setAttribute('tabindex', '0');
+        tab.classList.add('bg-primary-container', 'text-on-primary-container');
+        tab.classList.remove('text-on-surface-variant');
+
+        container.querySelectorAll('[role="tabpanel"]').forEach(panel => {
+          panel.setAttribute('hidden', '');
+        });
+        const target = document.getElementById(tab.getAttribute('aria-controls'));
+        if (target) target.removeAttribute('hidden');
+      });
+    });
+
+    // Live Countdown Timers
+    setInterval(() => {
+      document.querySelectorAll('[data-countdown]').forEach(el => {
+        let secs = parseInt(el.getAttribute('data-countdown'), 10);
+        if (secs > 0) {
+          secs -= 1;
+          el.setAttribute('data-countdown', String(secs));
+          const h = String(Math.floor(secs / 3600)).padStart(2, '0');
+          const m = String(Math.floor((secs % 3600) / 60)).padStart(2, '0');
+          const s = String(secs % 60).padStart(2, '0');
+          el.textContent = `${h}:${m}:${s}`;
+        }
+      });
+    }, 1000);
+  </script>
+
+
+</body></html>
