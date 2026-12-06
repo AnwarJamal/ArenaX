@@ -170,9 +170,21 @@
           "type": "string",
           "maxLength": 60
         },
+        "squadName": {
+          "type": "string",
+          "maxLength": 80
+        },
         "gameUid": {
           "type": "string",
           "maxLength": 60
+        },
+        "tacticalRole": {
+          "type": "string",
+          "enum": ["Rusher", "IGL", "Sniper", "Support", "All-Rounder"]
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 160
         },
         "email": {
           "type": "string",

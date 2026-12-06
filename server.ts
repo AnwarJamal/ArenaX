@@ -102,6 +102,7 @@ import {
   clearMatchWinnerSelection,
   resolveMatchFormat,
 } from './src/utils/matchWinnerLogic';
+import { TacticalRole, validatePlayerProfileInput } from './src/utils/profileLogic';
 
 dotenv.config();
 
@@ -348,6 +349,9 @@ const playerProfilesByUid = new Map<
     squadName: string;
     uid: string;
     region: string;
+    tacticalRole?: TacticalRole;
+    bio?: string;
+    updatedAt?: string;
     googleUid: string;
     email: string;
     deviceId: string;
@@ -756,14 +760,12 @@ async function startServer() {
       squadName?: string;
       uid?: string;
       region?: string;
+      tacticalRole?: string;
+      bio?: string;
     };
     const deviceId = String(body.deviceId || '').trim();
     const googleUid = String(body.googleUid || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
-    const ign = String(body.ign || '').trim();
-    const squadName = String(body.squadName || '').trim();
-    const gameUid = String(body.uid || '').trim();
-    const region = String(body.region || 'South Asia (IST)').trim();
 
     if (!isValidDeviceId(deviceId) || !googleUid) {
       res.status(401).json({ error: 'Verified Google login and device lock are required.' });
@@ -776,10 +778,20 @@ async function startServer() {
       });
       return;
     }
-    if (!ign || !squadName) {
-      res.status(400).json({ error: 'Both Player IGN and Primary Squad Name are required.' });
+
+    const validation = validatePlayerProfileInput({
+      ign: String(body.ign || ''),
+      squadName: String(body.squadName || ''),
+      uid: String(body.uid || ''),
+      region: String(body.region || 'South Asia (IST)'),
+      tacticalRole: body.tacticalRole,
+      bio: body.bio,
+    });
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error });
       return;
     }
+    const { ign, squadName, uid: gameUid, region, tacticalRole, bio } = validation.sanitized;
 
     const resolvedEmail = email || binding.email;
     const existingPlayer = players.find(
@@ -807,6 +819,9 @@ async function startServer() {
       squadName,
       uid: gameUid,
       region,
+      tacticalRole,
+      bio,
+      updatedAt: new Date().toISOString(),
       googleUid,
       email: resolvedEmail,
       deviceId,

@@ -315,13 +315,18 @@ export async function syncPlayerProfileToFirestore(
   try {
     const playerRef = doc(db, 'players', user.uid);
     const existingSnap = await getDocFromServer(playerRef);
+    const cleanSquad = profile.squadName.trim().slice(0, 80);
+    const cleanBio = (profile.bio || '').trim().slice(0, 160);
     const basePayload = {
       uid: user.uid,
-      ign: profile.ign,
-      gameUid: profile.uid,
+      ign: profile.ign.trim().slice(0, 60),
+      ...(cleanSquad.length >= 2 ? { squadName: cleanSquad } : {}),
+      gameUid: profile.uid.trim().slice(0, 60),
+      ...(profile.tacticalRole ? { tacticalRole: profile.tacticalRole } : {}),
+      ...(cleanBio ? { bio: cleanBio } : {}),
       email: user.email || profile.email || '',
       boundDeviceId: deviceId,
-      region: profile.region,
+      region: profile.region.trim().slice(0, 60),
       updatedAt: serverTimestamp(),
     };
     if (existingSnap.exists()) {

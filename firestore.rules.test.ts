@@ -85,3 +85,13 @@ test('firestore rules validate format-aware match winner fields on matches and t
   assert.match(activeRules, /function isValidMatch\(data\)[\s\S]*winnerName is string/);
   assert.match(activeRules, /function isValidTournament\(data\)[\s\S]*winnerSquad is string/);
 });
+
+test('firestore rules validate player profile fields while keeping owner badge writes locked', () => {
+  assert.match(activeRules, /function isValidPlayer\(data\)[\s\S]*tacticalRole in \['Rusher', 'IGL', 'Sniper', 'Support', 'All-Rounder'\]/);
+  assert.match(activeRules, /function isValidPlayer\(data\)[\s\S]*data\.bio\.size\(\) <= 160/);
+  assert.match(
+    activeRules,
+    /isOwner\(playerUid\) && existing\(\)\.verificationStatus != 'banned'[\s\S]*hasOnly\(\['ign', 'squadName', 'gameUid', 'tacticalRole', 'bio', 'email', 'boundDeviceId', 'region', 'updatedAt'\]\)/
+  );
+});
+

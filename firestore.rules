@@ -117,10 +117,13 @@ service cloud.firestore {
 
     function isValidPlayer(data) {
       return data.keys().hasAll(['uid', 'ign', 'gameUid', 'verificationStatus', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'ign', 'gameUid', 'email', 'boundDeviceId', 'verificationStatus', 'badge', 'badgeVerified', 'badgeVerifiedAt', 'badgeGrantedBy', 'region', 'banReason', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'ign', 'squadName', 'gameUid', 'tacticalRole', 'bio', 'email', 'boundDeviceId', 'verificationStatus', 'badge', 'badgeVerified', 'badgeVerifiedAt', 'badgeGrantedBy', 'region', 'banReason', 'updatedAt'])
         && isValidId(data.uid)
         && data.ign is string && data.ign.size() >= 2 && data.ign.size() <= 60
+        && (!('squadName' in data) || (data.squadName is string && data.squadName.size() >= 2 && data.squadName.size() <= 80))
         && data.gameUid is string && data.gameUid.size() >= 2 && data.gameUid.size() <= 60
+        && (!('tacticalRole' in data) || data.tacticalRole in ['Rusher', 'IGL', 'Sniper', 'Support', 'All-Rounder'])
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 160))
         && (!('email' in data) || (data.email is string && data.email.size() >= 3 && data.email.size() <= 180))
         && (!('boundDeviceId' in data) || data.boundDeviceId == '' || isValidId(data.boundDeviceId))
         && data.verificationStatus in ['pending', 'verified', 'rejected', 'suspended', 'banned']
@@ -402,7 +405,7 @@ service cloud.firestore {
           ||
           (isOwner(playerUid) && existing().verificationStatus != 'banned'
             && (!('boundDeviceId' in existing()) || existing().boundDeviceId == '' || incoming().boundDeviceId == existing().boundDeviceId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['ign', 'gameUid', 'email', 'boundDeviceId', 'region', 'updatedAt']))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['ign', 'squadName', 'gameUid', 'tacticalRole', 'bio', 'email', 'boundDeviceId', 'region', 'updatedAt']))
         );
       allow delete: if isValidId(playerUid) && isSuperAdmin();
     }

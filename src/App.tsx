@@ -19,7 +19,7 @@ import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
 import { Navbar } from './components/Navbar';
 import { PaymentCheckoutModal } from './components/PaymentCheckoutModal';
 import { PlayerPaymentDashboard } from './components/PlayerPaymentDashboard';
-import { ProfileBadge } from './components/ProfileBadge';
+import { ProfileSection } from './components/ProfileSection';
 import { ReceiptModal } from './components/ReceiptModal';
 import { ResilientImage } from './components/ResilientImage';
 import { WalletSection } from './components/WalletSection';
@@ -60,7 +60,7 @@ import {
   verifyAndBindDeviceInFirestore,
 } from './firebase';
 import { AdminTournament, AnnouncementItem, WebsiteSettings } from './utils/adminTypes';
-import { getBadgeMeta, ProfileBadge as ProfileBadgeType } from './utils/badgeLogic';
+import { ProfileBadge as ProfileBadgeType } from './utils/badgeLogic';
 import { formatInr, PaymentMethod, PaymentTransaction } from './utils/paymentLogic';
 import { ManualPaymentSubmission, PublicManualMerchantInfo } from './utils/manualPaymentLogic';
 import { TickerBroadcastItem } from './utils/tickerLogic';
@@ -1072,10 +1072,10 @@ export default function App() {
     }
   };
 
-  const handleSaveProfile = async (nextProfile: PlayerProfile) => {
+  const handleSaveProfile = async (nextProfile: PlayerProfile): Promise<boolean> => {
     if (!googleUser) {
       setAuthError('Sign in with Google first to bind your Free Fire MAX squad profile.');
-      return;
+      return false;
     }
     const activeDevId = deviceId || (await getOrCreatePersistentDeviceId());
     try {
@@ -1090,12 +1090,14 @@ export default function App() {
           squadName: nextProfile.squadName,
           uid: nextProfile.uid,
           region: nextProfile.region,
+          tacticalRole: nextProfile.tacticalRole,
+          bio: nextProfile.bio,
         }),
       });
       const data = (await res.json()) as { error?: string; profile?: PlayerProfile };
       if (!res.ok) {
         setAuthError(data.error || 'Unable to save verified player profile.');
-        return;
+        return false;
       }
 
       const savedProfile: PlayerProfile = data.profile || {
@@ -1133,8 +1135,10 @@ export default function App() {
       setAuthMode(null);
       void fetchPublicSiteState();
       showToast(`Verified Free Fire MAX squad saved: ${savedProfile.ign} (${savedProfile.squadName})`);
+      return true;
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Unable to save player profile.');
+      return false;
     }
   };
 
@@ -1186,7 +1190,7 @@ export default function App() {
     } else if (tab === 'matches') {
       document.getElementById('my-matches')?.scrollIntoView({ behavior: 'smooth' });
     } else if (tab === 'profile') {
-      setAuthMode('login');
+      document.getElementById('profile')?.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
@@ -1982,65 +1986,29 @@ export default function App() {
           }
         />
 
-        {/* Signed-In Player Profile Card with Top-Left Corner Badge */}
-        {googleUser && (
-          <section className="max-w-[1280px] w-full mx-auto px-gutter-md md:px-gutter-lg">
-            <div className="relative mt-2 pt-5 p-gutter-md md:p-gutter-lg rounded-md bg-surface-container border-2 border-volt shadow-[5px_5px_0_0] shadow-magenta flex flex-wrap items-center justify-between gap-4">
-              <ProfileBadge
-                badge={profileBadgeInfo.badge}
-                corner
-                showUnverified
-                size="md"
-                cornerClassName="-top-3.5 left-4"
-              />
-              <div className="flex items-center gap-3.5 min-w-0">
-                {googleUser.photoUrl ? (
-                  <img
-                    src={googleUser.photoUrl}
-                    alt=""
-                    className="w-12 h-12 rounded-full border-2 border-volt shrink-0"
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-primary-container border-2 border-volt flex items-center justify-center font-headline text-title-lg text-volt shrink-0">
-                    {(profile?.ign?.[0] || googleUser.email[0] || 'A').toUpperCase()}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-headline text-title-lg text-on-surface truncate">
-                      {profile?.ign || googleUser.displayName || 'ArenaX Competitor'}
-                    </h2>
-                    {profile?.squadName && (
-                      <span className="px-2 py-0.5 rounded bg-surface-container-low border border-tertiary/50 font-mono text-[11px] text-tertiary">
-                        {profile.squadName}
-                      </span>
-                    )}
-                  </div>
-                  <p className="font-mono text-xs text-on-surface-variant truncate">
-                    {googleUser.email}
-                    {profile?.uid ? ` · UID ${profile.uid}` : ''}
-                  </p>
-                  <p className="font-body text-xs text-outline mt-0.5">
-                    {getBadgeMeta(profileBadgeInfo.badge).verified
-                      ? `${getBadgeMeta(profileBadgeInfo.badge).title} · Granted by Owner`
-                      : getBadgeMeta(profileBadgeInfo.badge).description}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthError('');
-                  setAuthMode('login');
-                }}
-                className="px-4 py-2 rounded bg-surface-container-high border border-volt/70 text-volt hover:bg-volt hover:text-on-volt font-label text-label-md transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Edit Profile
-              </button>
-            </div>
-          </section>
-        )}
+        {/* Dedicated Player Profile & Career Section */}
+        <ProfileSection
+          profile={profile}
+          profileBadge={profileBadgeInfo.badge}
+          badgeGrantedBy={profileBadgeInfo.badgeGrantedBy}
+          googleUser={googleUser}
+          deviceId={deviceId}
+          deviceStatus={deviceStatus}
+          wallet={wallet}
+          registeredMatches={registeredMatches}
+          transactions={transactions}
+          manualSubmissions={manualSubmissions}
+          tournaments={tournaments}
+          onOpenAuth={(mode) => {
+            setAuthError('');
+            setAuthMode(mode);
+          }}
+          onSaveProfile={handleSaveProfile}
+          onSignOut={handleSignOut}
+          onJumpToSection={(sectionId) => {
+            document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        />
 
         {/* ArenaX User INR Wallet & Ledger */}
         <WalletSection

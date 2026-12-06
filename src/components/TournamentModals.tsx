@@ -2,6 +2,12 @@ import { CheckCircle2, Lock, ShieldAlert, ShieldCheck, Smartphone, Trophy, Users
 import { FormEvent, useEffect, useState } from 'react';
 import { PlayerProfile, Tournament } from '../data/arenaxData';
 import { getBadgeMeta, ProfileBadge as ProfileBadgeType } from '../utils/badgeLogic';
+import {
+  SERVER_REGIONS,
+  TACTICAL_ROLES,
+  TacticalRole,
+  validatePlayerProfileInput,
+} from '../utils/profileLogic';
 import { ProfileBadge } from './ProfileBadge';
 
 interface JoinModalProps {
@@ -293,7 +299,7 @@ interface AuthModalProps {
   signingIn: boolean;
   onClose: () => void;
   onGoogleSignIn: () => Promise<void> | void;
-  onSaveProfile: (profile: PlayerProfile) => Promise<void> | void;
+  onSaveProfile: (profile: PlayerProfile) => Promise<boolean | void> | void;
   onSignOut: () => void;
 }
 
@@ -317,7 +323,11 @@ export function AuthModal({
   const [ign, setIgn] = useState(profile?.ign || '');
   const [squadName, setSquadName] = useState(profile?.squadName || '');
   const [uid, setUid] = useState(profile?.uid || '');
-  const [region, setRegion] = useState(profile?.region || 'South Asia (IST)');
+  const [region, setRegion] = useState(profile?.region || SERVER_REGIONS[0]);
+  const [tacticalRole, setTacticalRole] = useState<TacticalRole>(
+    profile?.tacticalRole || 'Rusher'
+  );
+  const [bio, setBio] = useState(profile?.bio || '');
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -328,7 +338,9 @@ export function AuthModal({
       setIgn(suggestedIgn);
       setSquadName(profile?.squadName || '');
       setUid(profile?.uid || '');
-      setRegion(profile?.region || 'South Asia (IST)');
+      setRegion(profile?.region || SERVER_REGIONS[0]);
+      setTacticalRole(profile?.tacticalRole || 'Rusher');
+      setBio(profile?.bio || '');
       setErrorMsg('');
     }
   }, [mode, profile, googleUser]);
@@ -341,16 +353,26 @@ export function AuthModal({
       setErrorMsg('Sign in with Google first to verify your single-device ArenaX identity.');
       return;
     }
-    if (!ign.trim() || !squadName.trim() || !uid.trim()) {
-      setErrorMsg('Enter your In-Game Name (IGN), Squad Name, and Free Fire MAX UID.');
+    const validation = validatePlayerProfileInput({
+      ign,
+      squadName,
+      uid,
+      region,
+      tacticalRole,
+      bio,
+    });
+    if (!validation.valid) {
+      setErrorMsg(validation.error);
       return;
     }
     setErrorMsg('');
     void onSaveProfile({
-      ign: ign.trim(),
-      squadName: squadName.trim(),
-      uid: uid.trim(),
-      region,
+      ign: validation.sanitized.ign,
+      squadName: validation.sanitized.squadName,
+      uid: validation.sanitized.uid,
+      region: validation.sanitized.region,
+      tacticalRole: validation.sanitized.tacticalRole,
+      bio: validation.sanitized.bio,
       googleUid: googleUser.uid,
       email: googleUser.email,
       photoUrl: googleUser.photoUrl,
@@ -561,11 +583,47 @@ export function AuthModal({
                   onChange={(e) => setRegion(e.target.value)}
                   className="w-full px-3 py-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface focus:outline-none focus:border-tertiary"
                 >
-                  <option value="South Asia (IST)">South Asia (IST)</option>
-                  <option value="SEA (SGT)">SEA (SGT)</option>
-                  <option value="MENA (GST)">MENA (GST)</option>
-                  <option value="Europe (CET)">Europe (CET)</option>
+                  {SERVER_REGIONS.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
                 </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="auth-role" className="font-label text-label-md text-on-surface-variant">
+                  TACTICAL ROLE
+                </label>
+                <select
+                  id="auth-role"
+                  value={tacticalRole}
+                  onChange={(e) => setTacticalRole(e.target.value as TacticalRole)}
+                  className="w-full px-3 py-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface focus:outline-none focus:border-tertiary"
+                >
+                  {TACTICAL_ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="auth-bio" className="font-label text-label-md text-on-surface-variant">
+                  PLAYER BIO (OPTIONAL)
+                </label>
+                <input
+                  id="auth-bio"
+                  type="text"
+                  maxLength={160}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Clutch caller · BR Ranked"
+                  className="w-full px-3 py-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface focus:outline-none focus:border-tertiary"
+                />
               </div>
             </div>
 

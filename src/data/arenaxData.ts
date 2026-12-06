@@ -76,6 +76,9 @@ export interface PlayerProfile {
   squadName: string;
   uid: string;
   region: string;
+  tacticalRole?: 'Rusher' | 'IGL' | 'Sniper' | 'Support' | 'All-Rounder';
+  bio?: string;
+  updatedAt?: string;
   googleUid?: string;
   email?: string;
   photoUrl?: string;

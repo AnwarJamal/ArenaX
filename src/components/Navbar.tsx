@@ -60,7 +60,7 @@ export function Navbar({
           </span>
         </a>
 
-        <nav aria-label="Primary navigation" className="flex items-center gap-gutter-lg lg:gap-gutter-xl">
+        <nav aria-label="Primary navigation" className="flex items-center gap-4 lg:gap-6">
           <a
             href="#tournaments"
             className="font-label text-label-lg text-on-surface-variant hover:text-volt transition-colors duration-150 whitespace-nowrap shrink-0"
@@ -77,7 +77,7 @@ export function Navbar({
             href="#my-matches"
             className="font-label text-label-lg text-on-surface-variant hover:text-magenta transition-colors duration-150 whitespace-nowrap shrink-0"
           >
-            My Matches
+            Matches
           </a>
           <a
             href="#wallet"
@@ -92,6 +92,12 @@ export function Navbar({
             className="font-label text-label-lg text-on-surface-variant hover:text-volt transition-colors duration-150 whitespace-nowrap shrink-0"
           >
             Payments
+          </a>
+          <a
+            href="#profile"
+            className="font-label text-label-lg text-on-surface-variant hover:text-volt transition-colors duration-150 whitespace-nowrap shrink-0"
+          >
+            Profile
           </a>
         </nav>
 
