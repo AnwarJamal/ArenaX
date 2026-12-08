@@ -2102,62 +2102,6 @@ async function startServer() {
     });
   });
 
-  app.post('/api/admin/auth/firebase', (req, res) => {
-    const body = req.body as {
-      idToken?: string;
-      email?: string;
-      emailVerified?: boolean;
-    };
-    const token = String(body.idToken || '').trim();
-    if (!token || token.split('.').length !== 3) {
-      res.status(401).json({ error: 'Valid Firebase ID token is required.' });
-      return;
-    }
-    try {
-      const payload = JSON.parse(
-        Buffer.from(token.split('.')[1], 'base64url').toString('utf8')
-      ) as { email?: string; email_verified?: boolean; sub?: string };
-      const email = String(payload.email || '').toLowerCase();
-      if (!email || payload.email_verified !== true) {
-        res.status(403).json({ error: 'Verified email required for administrator access.' });
-        return;
-      }
-      const staff = adminSettings.staffRoster.find(
-        (s) => s.email.toLowerCase() === email && s.active
-      );
-      if (!staff) {
-        res.status(403).json({
-          error: 'Account is not authorized in the ArenaX administrator roster.',
-        });
-        return;
-      }
-
-      const otp = String(crypto.randomInt(100000, 999999));
-      const challengeId = `2fa-${crypto.randomBytes(6).toString('hex')}`;
-      pending2faChallenges.set(challengeId, {
-        challengeId,
-        otp,
-        user: {
-          id: payload.sub || staff.id,
-          name: staff.name,
-          email: staff.email,
-          role: staff.role,
-          adultAttested: true,
-        },
-        expiresAt: Date.now() + 5 * 60 * 1000,
-      });
-
-      res.json({
-        requiresTwoFactor: true,
-        challengeId,
-        sandboxOtpHint: otp,
-        role: staff.role,
-      });
-    } catch {
-      res.status(401).json({ error: 'Unable to verify Firebase session token.' });
-    }
-  });
-
   app.post('/api/admin/auth/verify-2fa', (req, res) => {
     const body = req.body as { challengeId?: string; code?: string };
     const challengeId = String(body.challengeId || '').trim();
