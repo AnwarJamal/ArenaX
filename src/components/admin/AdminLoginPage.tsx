@@ -8,7 +8,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
-import { signInWithGoogleFirebase } from '../../firebase';
 import { getRoleLabel } from '../../utils/adminLogic';
 import { AdminRole, AdminSessionUser } from '../../utils/adminTypes';
 
@@ -22,6 +21,7 @@ export function AdminLoginPage({
   onNavigatePublic,
 }: AdminLoginPageProps) {
   const [requiresSetup, setRequiresSetup] = useState(false);
+  const [serviceAvailable, setServiceAvailable] = useState(false);
   const [statusLoading, setStatusLoading] = useState(true);
   const [step, setStep] = useState<'credentials' | 'two_factor'>('credentials');
 
@@ -40,13 +40,18 @@ export function AdminLoginPage({
   useEffect(() => {
     let active = true;
     fetch('/api/admin/status')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) throw new Error();
+        return res.json();
+      })
       .then((data) => {
         if (!active) return;
-        setRequiresSetup(Boolean(data.requiresSetup));
+        if (typeof data.requiresSetup !== 'boolean') throw new Error();
+        setServiceAvailable(true);
+        setRequiresSetup(data.requiresSetup);
       })
       .catch(() => {
-        if (active) setErrorMsg('Unable to reach ArenaX Admin Auth server.');
+        if (active) setErrorMsg('Admin sign-in is unavailable. Please try again later.');
       })
       .finally(() => {
         if (active) setStatusLoading(false);
@@ -59,6 +64,7 @@ export function AdminLoginPage({
   const handleCredentialsSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    if (!serviceAvailable) return;
     if (!passcode.trim()) {
       setErrorMsg('Please enter your administrator passcode.');
       return;
@@ -94,40 +100,6 @@ export function AdminLoginPage({
       }
     } catch {
       setErrorMsg('Network error contacting authentication service.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleGoogleAdminSignIn = async () => {
-    setErrorMsg('');
-    setSubmitting(true);
-    try {
-      const { user, idToken } = await signInWithGoogleFirebase();
-      const res = await fetch('/api/admin/auth/firebase', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          idToken,
-          email: user.email,
-          emailVerified: user.emailVerified,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || 'Google Admin verification failed.');
-        return;
-      }
-      setChallengeId(data.challengeId);
-      setSandboxOtpHint(data.sandboxOtpHint || '');
-      if (data.role) setRole(data.role);
-      setStep('two_factor');
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Google Sign-In cancelled or unavailable in preview.'
-      );
     } finally {
       setSubmitting(false);
     }
@@ -288,7 +260,7 @@ export function AdminLoginPage({
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !serviceAvailable}
                 className="w-full py-2.5 rounded bg-volt text-on-volt border-2 border-on-volt shadow-[3px_3px_0_0] shadow-magenta font-label text-label-lg cursor-pointer disabled:opacity-60"
               >
                 {submitting
@@ -298,23 +270,6 @@ export function AdminLoginPage({
                   : 'Continue to 2FA Verification'}
               </button>
 
-              {!requiresSetup && (
-                <>
-                  <div className="flex items-center gap-3 text-xs text-outline">
-                    <span className="h-px flex-1 bg-outline-variant/40" />
-                    <span>OR</span>
-                    <span className="h-px flex-1 bg-outline-variant/40" />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={handleGoogleAdminSignIn}
-                    className="w-full py-2.5 rounded bg-surface-container-high border-2 border-tertiary text-on-surface hover:text-volt font-label text-label-md cursor-pointer"
-                  >
-                    Sign in with Google (Firebase Auth)
-                  </button>
-                </>
-              )}
             </form>
           ) : (
             <form onSubmit={handleVerifyTwoFactor} className="flex flex-col gap-4">
