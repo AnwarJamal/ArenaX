@@ -75,9 +75,10 @@ service cloud.firestore {
 
     function isValidTournament(data) {
       return data.keys().hasAll(['id', 'title', 'gameId', 'format', 'status', 'published', 'entryFeeInr', 'maxSlots', 'registeredSlots', 'createdByUid', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'title', 'gameId', 'format', 'status', 'published', 'entryFeeInr', 'maxSlots', 'registeredSlots', 'mapOrFormat', 'scheduleLabel', 'prizePool', 'bannerUrl', 'rulesSummary', 'winnerSquad', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'description', 'gameId', 'format', 'status', 'published', 'entryFeeInr', 'maxSlots', 'registeredSlots', 'mapOrFormat', 'scheduleLabel', 'prizePool', 'bannerUrl', 'rulesSummary', 'winnerSquad', 'createdByUid', 'createdAt', 'updatedAt'])
         && isValidId(data.id)
         && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
         && data.gameId in ['free-fire-max']
         && data.format in ['Solo', 'Duo', 'Squad', '5v5']
         && data.status in ['draft', 'upcoming', 'live', 'completed', 'cancelled']
@@ -98,16 +99,17 @@ service cloud.firestore {
 
     function isValidMatch(data) {
       return data.keys().hasAll(['id', 'tournamentId', 'roundName', 'groupName', 'status', 'verifiedParticipantsOnly', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'tournamentId', 'roundName', 'groupName', 'status', 'roomId', 'passcode', 'verifiedParticipantsOnly', 'releaseScheduledAt', 'winnerName', 'winnerFormat', 'runnerUpName', 'winnerScoreline', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'tournamentId', 'roundName', 'groupName', 'status', 'roomId', 'passcode', 'verifiedParticipantsOnly', 'releaseScheduledAt', 'roomReleaseAtIso', 'winnerName', 'winnerFormat', 'runnerUpName', 'winnerScoreline', 'updatedAt'])
         && isValidId(data.id)
         && isValidId(data.tournamentId)
         && data.roundName is string && data.roundName.size() >= 1 && data.roundName.size() <= 80
         && data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 40
-        && data.status in ['upcoming', 'live', 'completed', 'cancelled']
+        && data.status in ['upcoming', 'live', 'completed', 'postponed', 'cancelled']
         && data.verifiedParticipantsOnly is bool
         && (!('roomId' in data) || (data.roomId is string && data.roomId.size() <= 40))
         && (!('passcode' in data) || (data.passcode is string && data.passcode.size() <= 40))
         && (!('releaseScheduledAt' in data) || (data.releaseScheduledAt is string && data.releaseScheduledAt.size() <= 60))
+        && (!('roomReleaseAtIso' in data) || (data.roomReleaseAtIso is string && data.roomReleaseAtIso.size() <= 60))
         && (!('winnerName' in data) || (data.winnerName is string && data.winnerName.size() >= 2 && data.winnerName.size() <= 80))
         && (!('winnerFormat' in data) || data.winnerFormat in ['Solo', 'Duo', 'Squad', '5v5'])
         && (!('runnerUpName' in data) || (data.runnerUpName is string && data.runnerUpName.size() >= 2 && data.runnerUpName.size() <= 80))
@@ -126,7 +128,7 @@ service cloud.firestore {
         && (!('bio' in data) || (data.bio is string && data.bio.size() <= 160))
         && (!('email' in data) || (data.email is string && data.email.size() >= 3 && data.email.size() <= 180))
         && (!('boundDeviceId' in data) || data.boundDeviceId == '' || isValidId(data.boundDeviceId))
-        && data.verificationStatus in ['pending', 'verified', 'rejected', 'suspended', 'banned']
+        && data.verificationStatus in ['pending', 'verified', 'rejected', 'disqualified', 'suspended', 'banned']
         && (!('badge' in data) || data.badge in ['user', 'staff', 'owner'])
         && (!('badgeVerified' in data) || data.badgeVerified is bool)
         && (!('badgeVerifiedAt' in data) || data.badgeVerifiedAt is timestamp)
@@ -198,11 +200,13 @@ service cloud.firestore {
 
     function isValidAnnouncement(data) {
       return data.keys().hasAll(['id', 'title', 'category', 'published', 'createdAt'])
-        && data.keys().hasOnly(['id', 'title', 'body', 'category', 'published', 'createdAt'])
+        && data.keys().hasOnly(['id', 'title', 'body', 'category', 'audience', 'tournamentId', 'published', 'createdAt'])
         && isValidId(data.id)
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
         && (!('body' in data) || (data.body is string && data.body.size() <= 1000))
         && data.category in ['announcement', 'registration', 'room_credentials', 'reminder', 'results']
+        && (!('audience' in data) || data.audience in ['all', 'tournament_participants'])
+        && (!('tournamentId' in data) || isValidId(data.tournamentId))
         && data.published is bool
         && data.createdAt is timestamp;
     }
@@ -338,7 +342,7 @@ service cloud.firestore {
         && (
           isSuperAdmin() ||
           (existing().status != 'completed' && existing().status != 'cancelled'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'format', 'status', 'published', 'entryFeeInr', 'maxSlots', 'registeredSlots', 'mapOrFormat', 'scheduleLabel', 'prizePool', 'bannerUrl', 'rulesSummary', 'winnerSquad', 'updatedAt']))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'format', 'status', 'published', 'entryFeeInr', 'maxSlots', 'registeredSlots', 'mapOrFormat', 'scheduleLabel', 'prizePool', 'bannerUrl', 'rulesSummary', 'winnerSquad', 'updatedAt']))
         );
       allow delete: if isValidId(tournamentId) && isSuperAdmin();
 
@@ -362,7 +366,7 @@ service cloud.firestore {
           && (
             isSuperAdmin() ||
             (existing().status != 'completed' && existing().status != 'cancelled'
-              && incoming().diff(existing()).affectedKeys().hasOnly(['roundName', 'groupName', 'status', 'roomId', 'passcode', 'verifiedParticipantsOnly', 'releaseScheduledAt', 'winnerName', 'winnerFormat', 'runnerUpName', 'winnerScoreline', 'updatedAt']))
+              && incoming().diff(existing()).affectedKeys().hasOnly(['roundName', 'groupName', 'status', 'roomId', 'passcode', 'verifiedParticipantsOnly', 'releaseScheduledAt', 'roomReleaseAtIso', 'winnerName', 'winnerFormat', 'runnerUpName', 'winnerScoreline', 'updatedAt']))
           );
         allow delete: if isValidId(tournamentId) && isValidId(matchId) && isSuperAdmin();
       }
@@ -539,7 +543,7 @@ service cloud.firestore {
         && isValidAnnouncement(incoming())
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'published']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'audience', 'tournamentId', 'published']);
       allow delete: if isValidId(announcementId) && isSuperAdmin();
     }
 

@@ -51,6 +51,10 @@
           "minLength": 3,
           "maxLength": 120
         },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
         "gameId": {
           "type": "string",
           "enum": ["free-fire-max"]
@@ -120,7 +124,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["upcoming", "live", "completed", "cancelled"]
+          "enum": ["upcoming", "live", "completed", "postponed", "cancelled"]
         },
         "roomId": {
           "type": "string",
@@ -129,6 +133,10 @@
         "passcode": {
           "type": "string",
           "maxLength": 40
+        },
+        "roomReleaseAtIso": {
+          "type": "string",
+          "maxLength": 60
         },
         "verifiedParticipantsOnly": {
           "type": "boolean"
@@ -198,7 +206,7 @@
         },
         "verificationStatus": {
           "type": "string",
-          "enum": ["pending", "verified", "rejected", "suspended", "banned"]
+          "enum": ["pending", "verified", "rejected", "disqualified", "suspended", "banned"]
         },
         "badge": {
           "type": "string",
@@ -410,6 +418,14 @@
         "category": {
           "type": "string",
           "enum": ["announcement", "registration", "room_credentials", "reminder", "results"]
+        },
+        "audience": {
+          "type": "string",
+          "enum": ["all", "tournament_participants"]
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 128
         },
         "published": {
           "type": "boolean"

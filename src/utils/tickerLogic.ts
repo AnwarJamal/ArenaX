@@ -78,7 +78,7 @@ export function buildWinnerDeclaredBroadcast(params: {
 export function buildMatchStatusBroadcast(params: {
   matchId: string;
   roomId?: string;
-  status: 'upcoming' | 'live' | 'completed' | 'cancelled';
+  status: 'upcoming' | 'live' | 'completed' | 'postponed' | 'cancelled';
   tournamentId: string;
   tournamentTitle: string;
   roundName?: string;
@@ -91,6 +91,8 @@ export function buildMatchStatusBroadcast(params: {
       ? 'is Live Now'
       : params.status === 'completed'
       ? 'Completed · Scores Logged'
+      : params.status === 'postponed'
+      ? 'Postponed'
       : params.status === 'cancelled'
       ? 'Cancelled'
       : 'Scheduled';

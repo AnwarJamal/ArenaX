@@ -30,6 +30,7 @@ import {
   DeviceLockStatusInfo,
   PolicyModal,
   StandingsModal,
+  TournamentDetailsModal,
 } from './components/TournamentModals';
 import {
   FAQ_ITEMS,
@@ -51,17 +52,21 @@ import {
 } from './data/arenaxData';
 import {
   auth,
+  consumeGoogleRedirectResult,
   ensureUserWalletInFirestore,
   fetchPlayerBadgeFromFirestore,
   getOrCreatePersistentDeviceId,
   signInWithGoogleFirebase,
+  signInWithGoogleRedirectFirebase,
   signOutFirebase,
   subscribeToAuthState,
   syncPlayerProfileToFirestore,
   verifyAndBindDeviceInFirestore,
 } from './firebase';
+import { filterAnnouncementsForPlayer } from './utils/adminLogic';
 import { AdminTournament, AnnouncementItem, WebsiteSettings } from './utils/adminTypes';
 import { ProfileBadge as ProfileBadgeType } from './utils/badgeLogic';
+import { classifyGoogleAuthError } from './utils/googleAuthHelpers';
 import { formatInr, PaymentMethod, PaymentTransaction } from './utils/paymentLogic';
 import { ManualPaymentSubmission, PublicManualMerchantInfo } from './utils/manualPaymentLogic';
 import { TickerBroadcastItem } from './utils/tickerLogic';
@@ -134,6 +139,7 @@ function mapAdminTournamentToPublic(
   return {
     id: item.id,
     title: item.title,
+    description: item.description,
     gameId: item.gameId,
     gameLabel: item.gameLabel,
     modeLabel: item.format.toUpperCase(),
@@ -144,6 +150,7 @@ function mapAdminTournamentToPublic(
     badgeLabel,
     image: item.bannerUrl || existing?.image || HERO_STAGE_IMAGE,
     scheduleLabel: item.scheduleLabel || item.matchDateTimeIst,
+    registrationClosesAt: item.registrationClosesAt,
     prizePool: item.sponsorReward,
     entryFee: item.entryFeeInr === 0 ? 'Free Entry (₹0)' : `₹${item.entryFeeInr} Event Fee`,
     entryFeeInr: item.entryFeeInr,
@@ -151,6 +158,8 @@ function mapAdminTournamentToPublic(
     maxSlots: item.maxSlots,
     slotUnit: item.slotUnit || 'Teams',
     mapOrFormat: item.mapOrFormat,
+    rulesText: item.rulesText,
+    eligibilityText: item.eligibilityText,
     countdownSeconds:
       existing && existing.countdownSeconds > 0
         ? existing.countdownSeconds
@@ -219,10 +228,16 @@ export default function App() {
   const [openFaqId, setOpenFaqId] = useState<string | null>('faq-room-ids');
 
   const [joinTarget, setJoinTarget] = useState<Tournament | null>(null);
+  const [detailsTarget, setDetailsTarget] = useState<
+    (Tournament & { registrationClosed?: boolean }) | null
+  >(null);
   const [standingsTarget, setStandingsTarget] = useState<Tournament | null>(null);
   const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null);
   const [policyTopic, setPolicyTopic] = useState<'fairplay' | 'support' | 'terms' | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [siteLoading, setSiteLoading] = useState<boolean>(true);
+  const [siteError, setSiteError] = useState<string | null>(null);
+  const [rawAnnouncements, setRawAnnouncements] = useState<AnnouncementItem[]>([]);
 
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
@@ -286,11 +301,16 @@ export default function App() {
   }, []);
 
   const fetchPublicSiteState = useCallback(async () => {
+    setSiteError(null);
     try {
       const [siteRes, gwRes] = await Promise.all([
         fetch('/api/public/site-state'),
         fetch('/api/payments/gateway-info'),
       ]);
+
+      if (!siteRes.ok) {
+        setSiteError('Unable to load live tournaments from ArenaX server. Showing saved schedule.');
+      }
 
       if (siteRes.ok) {
         const siteData = (await siteRes.json()) as {
@@ -324,19 +344,7 @@ export default function App() {
         }
 
         if (siteData.announcements) {
-          setNotifications((prev) => {
-            const readSet = new Set(prev.filter((n) => !n.unread).map((n) => n.id));
-            const fromServer: NotificationItem[] = siteData.announcements!.map((a) => ({
-              id: a.id,
-              title: a.title,
-              detail: a.message,
-              timeAgo: 'Live Alert',
-              unread: !readSet.has(a.id),
-            }));
-            const serverIds = new Set(fromServer.map((n) => n.id));
-            const fallbackTail = INITIAL_NOTIFICATIONS.filter((n) => !serverIds.has(n.id));
-            return [...fromServer, ...fallbackTail];
-          });
+          setRawAnnouncements(siteData.announcements);
         }
 
         if (siteData.website) {
@@ -372,12 +380,61 @@ export default function App() {
         }
       }
     } catch {
-      // Keep graceful seed defaults if offline during startup
+      setSiteError('Network error syncing ArenaX brackets. Showing cached schedule.');
+    } finally {
+      setSiteLoading(false);
     }
   }, []);
 
+  const fetchMyMatches = useCallback(
+    async (opts?: { uid?: string; squad?: string; googleUid?: string; devId?: string }) => {
+      const googleUid = opts?.googleUid;
+      const uid = opts?.uid;
+      const squad = opts?.squad;
+      const devId = opts?.devId;
+      if (!googleUid && !uid && !squad) return;
+      try {
+        const params = new URLSearchParams();
+        if (googleUid) params.set('googleUid', googleUid);
+        if (devId) params.set('deviceId', devId);
+        if (uid) params.set('uid', uid);
+        if (squad) params.set('squad', squad);
+        const res = await fetch(`/api/public/my-matches?${params.toString()}`);
+        if (!res.ok) return;
+        const data = (await res.json()) as { matches?: RegisteredMatch[] };
+        if (!Array.isArray(data.matches)) return;
+        setRegisteredMatches((prev) => {
+          const serverByTournament = new Map(data.matches!.map((m) => [m.tournamentId, m]));
+          const next: RegisteredMatch[] = [...data.matches!];
+          for (const localMatch of prev) {
+            if (!serverByTournament.has(localMatch.tournamentId)) {
+              next.push({
+                ...localMatch,
+                roomId: '',
+                passcode: '',
+                roomUnlocked: false,
+                roomLockReason:
+                  localMatch.roomLockReason ||
+                  'Waiting for tournament match credentials from server.',
+              });
+            }
+          }
+          try {
+            localStorage.setItem(STORAGE_MATCHES_KEY, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      } catch {
+        // ignore transient match sync error
+      }
+    },
+    []
+  );
+
   const fetchPlayerPayments = useCallback(
-    async (uid?: string, squad?: string, googleUid?: string) => {
+    async (uid?: string, squad?: string, googleUid?: string, devId?: string) => {
       try {
         const params = new URLSearchParams();
         if (uid) params.set('uid', uid);
@@ -411,9 +468,10 @@ export default function App() {
                       scheduleLabel: 'IST Verified Bracket',
                       squadName: sub.squadName,
                       captainIgn: sub.captainIgn,
-                      roomId: `AX-${sub.normalizedRef.slice(-6)}`,
-                      passcode: sub.normalizedRef.slice(-4),
-                      roomUnlocked: true,
+                      roomId: '',
+                      passcode: '',
+                      roomUnlocked: false,
+                      roomLockReason: 'Credentials unlock once admin publishes the match lobby.',
                       checkedIn: true,
                       joinedAt: 'Verified',
                     });
@@ -428,6 +486,7 @@ export default function App() {
                 }
                 return changed ? next : prev;
               });
+              void fetchMyMatches({ uid, squad, googleUid, devId });
             }
           }
           if (data.manualMerchant) {
@@ -438,7 +497,7 @@ export default function App() {
         // ignore transient errors
       }
     },
-    []
+    [fetchMyMatches]
   );
 
   const fetchPlayerWallet = useCallback(async (uid?: string, devId?: string) => {
@@ -719,6 +778,19 @@ export default function App() {
       setDeviceId(devId);
       await refreshDeviceStatus(devId);
 
+      try {
+        const redirectAuth = await consumeGoogleRedirectResult();
+        if (active && redirectAuth?.user) {
+          await verifyGoogleAccountWithDevice(redirectAuth.user, devId);
+        }
+      } catch (err) {
+        if (active) {
+          const classified = classifyGoogleAuthError(err, window.location.hostname);
+          setAuthError(classified.message);
+          setAuthMode('login');
+        }
+      }
+
       unsubscribe = subscribeToAuthState((fbUser) => {
         if (!active) return;
         if (!fbUser) {
@@ -744,11 +816,44 @@ export default function App() {
   }, [fetchPublicSiteState]);
 
   useEffect(() => {
-    void fetchPlayerPayments(profile?.uid, profile?.squadName, googleUser?.uid);
+    const joinedIds = registeredMatches.map((m) => m.tournamentId);
+    const targeted = filterAnnouncementsForPlayer(rawAnnouncements, joinedIds);
+    setNotifications((prev) => {
+      const readSet = new Set(prev.filter((n) => !n.unread).map((n) => n.id));
+      const fromServer: NotificationItem[] = targeted.map((a) => ({
+        id: a.id,
+        title: a.title,
+        detail: a.message,
+        timeAgo: 'Live Alert',
+        unread: !readSet.has(a.id),
+      }));
+      const serverIds = new Set(fromServer.map((n) => n.id));
+      const fallbackTail = INITIAL_NOTIFICATIONS.filter((n) => !serverIds.has(n.id));
+      return [...fromServer, ...fallbackTail];
+    });
+  }, [rawAnnouncements, registeredMatches]);
+
+  useEffect(() => {
+    void fetchPlayerPayments(profile?.uid, profile?.squadName, googleUser?.uid, deviceId);
+    void fetchMyMatches({
+      uid: profile?.uid,
+      squad: profile?.squadName,
+      googleUid: googleUser?.uid,
+      devId: deviceId,
+    });
     if (googleUser?.uid && deviceId && !pathname.startsWith('/admin')) {
       void fetchPlayerProfileBadge(googleUser.uid, deviceId);
     }
-  }, [fetchPlayerPayments, fetchPlayerProfileBadge, profile?.uid, profile?.squadName, googleUser?.uid, deviceId, pathname]);
+  }, [
+    fetchPlayerPayments,
+    fetchMyMatches,
+    fetchPlayerProfileBadge,
+    profile?.uid,
+    profile?.squadName,
+    googleUser?.uid,
+    deviceId,
+    pathname,
+  ]);
 
   // Real-time SSE broadcast feed for live match updates
   useEffect(() => {
@@ -870,9 +975,21 @@ export default function App() {
     uid: string;
     roomId: string;
     passcode: string;
+    roomUnlocked?: boolean;
+    roomLockReason?: string;
     transaction: PaymentTransaction;
   }) => {
-    const { tournament, squadName, captainIgn, uid, roomId, passcode, transaction } = payload;
+    const {
+      tournament,
+      squadName,
+      captainIgn,
+      uid,
+      roomId,
+      passcode,
+      roomUnlocked = false,
+      roomLockReason,
+      transaction,
+    } = payload;
 
     const nextProfile: PlayerProfile = {
       ign: captainIgn,
@@ -899,9 +1016,10 @@ export default function App() {
       scheduleLabel: tournament.scheduleLabel,
       squadName,
       captainIgn,
-      roomId,
-      passcode,
-      roomUnlocked: true,
+      roomId: roomUnlocked ? roomId : '',
+      passcode: roomUnlocked ? passcode : '',
+      roomUnlocked,
+      roomLockReason,
       checkedIn: true,
       joinedAt: 'Just now',
     };
@@ -938,6 +1056,12 @@ export default function App() {
     }
 
     void fetchPublicSiteState();
+    void fetchMyMatches({
+      uid,
+      squad: squadName,
+      googleUid: googleUser?.uid,
+      devId: deviceId,
+    });
     showToast(`Slot confirmed for ${squadName} (${transaction.referenceId})`);
   };
 
@@ -960,6 +1084,7 @@ export default function App() {
       const targetTournament =
         [heroMajor, ...tournaments].find((t) => t.id === updatedTx.tournamentId) || null;
       if (targetTournament && !isJoined(targetTournament.id)) {
+        const unlocked = Boolean(data.roomUnlocked);
         const newMatch: RegisteredMatch = {
           tournamentId: targetTournament.id,
           title: targetTournament.title,
@@ -967,9 +1092,10 @@ export default function App() {
           scheduleLabel: targetTournament.scheduleLabel,
           squadName: updatedTx.squadName,
           captainIgn: updatedTx.captainIgn,
-          roomId: data.roomId || `AX-${Math.floor(100000 + Math.random() * 899999)}`,
-          passcode: data.passcode || `${Math.floor(1000 + Math.random() * 8999)}`,
-          roomUnlocked: true,
+          roomId: unlocked ? data.roomId || '' : '',
+          passcode: unlocked ? data.passcode || '' : '',
+          roomUnlocked: unlocked,
+          roomLockReason: data.roomLockReason,
           checkedIn: true,
           joinedAt: 'Just now',
         };
@@ -982,6 +1108,12 @@ export default function App() {
         }
       }
       void fetchPublicSiteState();
+      void fetchMyMatches({
+        uid: updatedTx.playerUid,
+        squad: updatedTx.squadName,
+        googleUid: googleUser?.uid,
+        devId: deviceId,
+      });
       showToast(`Payment verified (${updatedTx.referenceId}). Match slot locked.`);
     }
   };
@@ -1082,20 +1214,23 @@ export default function App() {
         showToast(`Google verified: ${user.email || 'Account locked to device'}`);
       }
     } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: string }).code)
-          : '';
-      if (code === 'auth/unauthorized-domain') {
-        setAuthError(`Google login is disabled for ${window.location.hostname}. The site owner must add this host to Firebase Authorized domains.`);
-      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError('Google sign-in popup was closed before completing verification.');
-      } else {
-        setAuthError(
-          err instanceof Error ? err.message : 'Google Sign-In failed. Please try again.'
-        );
-      }
+      const classified = classifyGoogleAuthError(err, window.location.hostname);
+      setAuthError(classified.message);
     } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleGoogleRedirectSignIn = async () => {
+    setSigningIn(true);
+    setAuthError('');
+    try {
+      const activeDevId = deviceId || (await getOrCreatePersistentDeviceId());
+      if (!deviceId) setDeviceId(activeDevId);
+      await signInWithGoogleRedirectFirebase();
+    } catch (err) {
+      const classified = classifyGoogleAuthError(err, window.location.hostname);
+      setAuthError(classified.message);
       setSigningIn(false);
     }
   };
@@ -1283,6 +1418,24 @@ export default function App() {
           }}
         />
 
+        {siteError && (
+          <div
+            role="alert"
+            className="max-w-[1280px] w-full mx-auto px-gutter-md md:px-gutter-lg pt-3"
+          >
+            <div className="px-4 py-2.5 rounded bg-surface-container border border-warning/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-body text-warning">{siteError}</span>
+              <button
+                type="button"
+                onClick={() => void fetchPublicSiteState()}
+                className="px-3 py-1 rounded bg-warning/15 border border-warning/50 text-warning font-label cursor-pointer"
+              >
+                Retry Sync
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col gap-gutter-xl md:gap-section">
         {/* Cinematic Esports Hero Section */}
         <section className="relative overflow-hidden border-b-2 border-tertiary/50 bg-surface-container-lowest bg-funky-grid">
@@ -1351,6 +1504,7 @@ export default function App() {
                   src={heroBanner}
                   alt="ArenaX futuristic esports tournament stage"
                   fallbackLabel="ArenaX Pro Invitational Stage"
+                  loading="eager"
                   className="w-full h-44 sm:h-64 lg:h-[360px] object-cover"
                 />
 
@@ -1491,141 +1645,173 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
-            {featuredTournaments.map((t, index) => {
-              const fillPercent = Math.min(
-                100,
-                Math.round((t.registeredSlots / Math.max(1, t.maxSlots)) * 100)
-              );
-              const joined = isJoined(t.id);
-              const closed = Boolean(t.registrationClosed);
-              const cardBorderShadow =
-                index % 3 === 0
-                  ? 'border-2 border-volt shadow-[5px_5px_0_0] shadow-primary-container hover:shadow-[7px_7px_0_0]'
-                  : index % 3 === 1
-                  ? 'border-2 border-magenta shadow-[5px_5px_0_0] shadow-tertiary hover:shadow-[7px_7px_0_0]'
-                  : 'border-2 border-tertiary shadow-[5px_5px_0_0] shadow-secondary-container hover:shadow-[7px_7px_0_0]';
-
-              return (
-                <article
-                  key={t.id}
-                  className={`h-full bg-surface-container/95 backdrop-blur-md rounded-md overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 ${cardBorderShadow}`}
+            {siteLoading ? (
+              Array.from({ length: 3 }).map((_, idx) => (
+                <div
+                  key={`feat-skeleton-${idx}`}
+                  aria-hidden="true"
+                  className="h-96 rounded-md bg-surface-container border-2 border-outline-variant/40 overflow-hidden animate-pulse flex flex-col justify-between"
                 >
-                  <div>
-                    <div className="relative">
-                      <ResilientImage
-                        src={t.image}
-                        alt={t.title}
-                        fallbackLabel={t.title}
-                        className="w-full h-44 object-cover"
-                      />
-                      <div className="absolute top-3 left-3 flex items-center gap-2">
-                        {t.badgeType === 'free' && (
-                          <span
-                            role="status"
-                            className="-rotate-2 inline-flex items-center px-3 py-1 rounded-full bg-volt text-on-volt border-2 border-on-volt shadow-[2px_2px_0_0] shadow-primary-container"
-                          >
-                            <span className="font-label text-label-md">{t.badgeLabel}</span>
-                          </span>
-                        )}
-                        {t.badgeType === 'live' && (
-                          <span
-                            role="status"
-                            className="-rotate-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-magenta text-on-magenta border-2 border-on-magenta shadow-[2px_2px_0_0] shadow-volt"
-                          >
-                            <Radio className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span className="font-label text-label-md">{t.badgeLabel}</span>
-                          </span>
-                        )}
-                        {t.badgeType === 'upcoming' && (
-                          <span
-                            role="status"
-                            className="rotate-1 inline-flex items-center px-3 py-1 rounded-full bg-tertiary text-on-tertiary border-2 border-on-tertiary shadow-[2px_2px_0_0] shadow-secondary-container"
-                          >
-                            <span className="font-label text-label-md">{t.badgeLabel}</span>
-                          </span>
-                        )}
-                      </div>
-                      <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-surface-container-lowest/95 border border-volt/60">
-                        <span
-                          className={`font-mono text-mono-sm tabular-nums ${
-                            t.badgeType === 'live' ? 'text-magenta' : 'text-volt'
-                          }`}
-                        >
-                          {formatHMS(t.countdownSeconds)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="p-gutter-lg flex flex-col gap-gutter-md">
-                      <header className="flex flex-col gap-gutter-xs">
-                        <span className="font-label text-label-md text-tertiary">{t.gameLabel}</span>
-                        <h3 className="font-headline text-title-lg text-on-surface">{t.title}</h3>
-                      </header>
-                      <div className="flex items-center justify-between text-body-md text-on-surface-variant gap-2">
-                        <span>{t.scheduleLabel}</span>
-                        <span
-                          className={`font-mono text-mono-sm font-semibold tabular-nums ${
-                            t.entryFeeInr === 0 ? 'text-success' : 'text-volt'
-                          }`}
-                        >
-                          {t.entryFee}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-outline">
-                        <span>Reward</span>
-                        <span className="font-mono text-secondary">{t.prizePool}</span>
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-label text-label-md text-on-surface-variant">
-                            Registration
-                          </span>
-                          <span className="font-mono text-mono-sm text-on-surface tabular-nums">
-                            {t.registeredSlots} / {t.maxSlots} {t.slotUnit}
-                          </span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden border border-outline-variant/40">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              t.badgeType === 'live'
-                                ? 'bg-magenta'
-                                : t.badgeType === 'upcoming'
-                                ? 'bg-tertiary'
-                                : 'bg-volt'
-                            }`}
-                            style={{ width: `${fillPercent}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
+                  <div className="h-44 bg-surface-container-high" />
+                  <div className="p-gutter-lg flex flex-col gap-3">
+                    <div className="h-3 w-28 rounded bg-surface-container-high" />
+                    <div className="h-6 w-3/4 rounded bg-surface-container-high" />
+                    <div className="h-4 w-full rounded bg-surface-container-high" />
+                    <div className="h-2 w-full rounded bg-surface-container-high" />
                   </div>
+                  <div className="px-gutter-lg pb-gutter-lg flex justify-between">
+                    <div className="h-4 w-24 rounded bg-surface-container-high" />
+                    <div className="h-9 w-28 rounded bg-surface-container-high" />
+                  </div>
+                </div>
+              ))
+            ) : (
+              featuredTournaments.map((t, index) => {
+                const fillPercent = Math.min(
+                  100,
+                  Math.round((t.registeredSlots / Math.max(1, t.maxSlots)) * 100)
+                );
+                const remainingSlots = Math.max(0, t.maxSlots - t.registeredSlots);
+                const joined = isJoined(t.id);
+                const closed = Boolean(t.registrationClosed);
+                const cardBorderShadow =
+                  index % 3 === 0
+                    ? 'border-2 border-volt shadow-[5px_5px_0_0] shadow-primary-container hover:shadow-[7px_7px_0_0]'
+                    : index % 3 === 1
+                    ? 'border-2 border-magenta shadow-[5px_5px_0_0] shadow-tertiary hover:shadow-[7px_7px_0_0]'
+                    : 'border-2 border-tertiary shadow-[5px_5px_0_0] shadow-secondary-container hover:shadow-[7px_7px_0_0]';
 
-                  <footer className="px-gutter-lg pb-gutter-lg pt-gutter-sm border-t border-outline-variant/30 flex items-center justify-between gap-gutter-md">
-                    <span className="font-label text-label-md text-outline truncate">
-                      {t.mapOrFormat}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={closed && !joined}
-                      onClick={() => setJoinTarget(t)}
-                      className={`inline-flex items-center justify-center px-gutter-md py-2 rounded transition-transform duration-150 whitespace-nowrap cursor-pointer border-2 disabled:opacity-50 disabled:cursor-not-allowed ${
-                        joined
-                          ? 'bg-surface-container-high text-success border-success'
-                          : 'bg-primary-container text-on-primary-container border-volt shadow-[2px_2px_0_0] shadow-volt hover:-translate-x-0.5 hover:-translate-y-0.5'
-                      }`}
-                    >
-                      <span className="font-label text-label-lg">
-                        {joined
-                          ? 'Slot Confirmed'
-                          : closed
-                          ? 'Reg Closed'
-                          : 'Join Tournament'}
+                return (
+                  <article
+                    key={t.id}
+                    className={`h-full bg-surface-container/95 backdrop-blur-md rounded-md overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 ${cardBorderShadow}`}
+                  >
+                    <div>
+                      <div className="relative">
+                        <ResilientImage
+                          src={t.image}
+                          alt={t.title}
+                          fallbackLabel={t.title}
+                          className="w-full h-44 object-cover"
+                        />
+                        <div className="absolute top-3 left-3 flex items-center gap-2">
+                          {t.badgeType === 'free' && (
+                            <span
+                              role="status"
+                              className="-rotate-2 inline-flex items-center px-3 py-1 rounded-full bg-volt text-on-volt border-2 border-on-volt shadow-[2px_2px_0_0] shadow-primary-container"
+                            >
+                              <span className="font-label text-label-md">{t.badgeLabel}</span>
+                            </span>
+                          )}
+                          {t.badgeType === 'live' && (
+                            <span
+                              role="status"
+                              className="-rotate-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-magenta text-on-magenta border-2 border-on-magenta shadow-[2px_2px_0_0] shadow-volt"
+                            >
+                              <Radio className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span className="font-label text-label-md">{t.badgeLabel}</span>
+                            </span>
+                          )}
+                          {t.badgeType === 'upcoming' && (
+                            <span
+                              role="status"
+                              className="rotate-1 inline-flex items-center px-3 py-1 rounded-full bg-tertiary text-on-tertiary border-2 border-on-tertiary shadow-[2px_2px_0_0] shadow-secondary-container"
+                            >
+                              <span className="font-label text-label-md">{t.badgeLabel}</span>
+                            </span>
+                          )}
+                        </div>
+                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-surface-container-lowest/95 border border-volt/60">
+                          <span
+                            className={`font-mono text-mono-sm tabular-nums ${
+                              t.badgeType === 'live' ? 'text-magenta' : 'text-volt'
+                            }`}
+                          >
+                            {formatHMS(t.countdownSeconds)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-gutter-lg flex flex-col gap-gutter-md">
+                        <header className="flex flex-col gap-gutter-xs">
+                          <span className="font-label text-label-md text-tertiary">{t.gameLabel}</span>
+                          <h3 className="font-headline text-title-lg text-on-surface">{t.title}</h3>
+                        </header>
+                        <div className="flex items-center justify-between text-body-md text-on-surface-variant gap-2">
+                          <span>{t.scheduleLabel}</span>
+                          <span
+                            className={`font-mono text-mono-sm font-semibold tabular-nums ${
+                              t.entryFeeInr === 0 ? 'text-success' : 'text-volt'
+                            }`}
+                          >
+                            {t.entryFee}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-outline">
+                          <span>Reward</span>
+                          <span className="font-mono text-secondary">{t.prizePool}</span>
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-label text-label-md text-on-surface-variant">
+                              {remainingSlots} {t.slotUnit} Left
+                            </span>
+                            <span className="font-mono text-mono-sm text-on-surface tabular-nums">
+                              {t.registeredSlots} / {t.maxSlots} {t.slotUnit}
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden border border-outline-variant/40">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                t.badgeType === 'live'
+                                  ? 'bg-magenta'
+                                  : t.badgeType === 'upcoming'
+                                  ? 'bg-tertiary'
+                                  : 'bg-volt'
+                              }`}
+                              style={{ width: `${fillPercent}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <footer className="px-gutter-lg pb-gutter-lg pt-gutter-sm border-t border-outline-variant/30 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-label text-label-md text-outline truncate">
+                        {t.mapOrFormat}
                       </span>
-                    </button>
-                  </footer>
-                </article>
-              );
-            })}
+                      <div className="flex items-center gap-2 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsTarget(t)}
+                          className="px-3 py-2 rounded bg-surface-container-high border border-outline-variant hover:border-tertiary text-on-surface-variant hover:text-tertiary font-label text-label-md cursor-pointer"
+                        >
+                          Details
+                        </button>
+                        <button
+                          type="button"
+                          disabled={closed && !joined}
+                          onClick={() => setJoinTarget(t)}
+                          className={`inline-flex items-center justify-center px-gutter-md py-2 rounded transition-transform duration-150 whitespace-nowrap cursor-pointer border-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+                            joined
+                              ? 'bg-surface-container-high text-success border-success'
+                              : 'bg-primary-container text-on-primary-container border-volt shadow-[2px_2px_0_0] shadow-volt hover:-translate-x-0.5 hover:-translate-y-0.5'
+                          }`}
+                        >
+                          <span className="font-label text-label-lg">
+                            {joined
+                              ? 'Slot Confirmed'
+                              : closed
+                              ? 'Reg Closed'
+                              : 'Join Tournament'}
+                          </span>
+                        </button>
+                      </div>
+                    </footer>
+                  </article>
+                );
+              })
+            )}
           </div>
         </section>
 
@@ -1699,7 +1885,23 @@ export default function App() {
               })}
             </div>
 
-            {activeScheduleList.length === 0 ? (
+            {siteLoading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md" aria-hidden="true">
+                {Array.from({ length: 2 }).map((_, idx) => (
+                  <div
+                    key={`sched-skeleton-${idx}`}
+                    className="h-28 rounded-md bg-surface-container border-2 border-outline-variant/40 animate-pulse p-gutter-lg flex items-center justify-between"
+                  >
+                    <div className="space-y-2 w-2/3">
+                      <div className="h-3 w-32 rounded bg-surface-container-high" />
+                      <div className="h-5 w-48 rounded bg-surface-container-high" />
+                      <div className="h-3 w-40 rounded bg-surface-container-high" />
+                    </div>
+                    <div className="h-9 w-28 rounded bg-surface-container-high" />
+                  </div>
+                ))}
+              </div>
+            ) : activeScheduleList.length === 0 ? (
               <div className="p-gutter-xl rounded-md bg-surface-container border-2 border-outline-variant/60 flex flex-col items-center gap-3 text-center">
                 <p className="font-title text-title-md text-on-surface">
                   No {scheduleTab} tournaments for {selectedArenaInfo?.name || 'this filter'}.
@@ -1717,6 +1919,7 @@ export default function App() {
                 {activeScheduleList.map((item) => {
                   const joined = isJoined(item.id);
                   const closed = Boolean(item.registrationClosed);
+                  const remainingSlots = Math.max(0, item.maxSlots - item.registeredSlots);
                   return (
                     <div
                       key={item.id}
@@ -1752,45 +1955,55 @@ export default function App() {
                           {item.status === 'live' &&
                             (item.liveMeta || `${item.scheduleLabel} · ${item.prizePool}`)}
                           {item.status === 'upcoming' &&
-                            `${item.scheduleLabel} · ${item.registeredSlots}/${item.maxSlots} ${item.slotUnit}`}
+                            `${item.scheduleLabel} · ${remainingSlots} ${item.slotUnit} left (${item.registeredSlots}/${item.maxSlots})`}
                           {item.status === 'completed' && (item.winnerText || item.prizePool)}
                         </p>
                       </div>
 
-                      {item.status === 'live' && (
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => setStandingsTarget(item)}
-                          className="px-gutter-md py-2 rounded bg-surface-container-high border-2 border-tertiary text-tertiary hover:bg-tertiary hover:text-on-tertiary font-label text-label-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+                          onClick={() => setDetailsTarget(item)}
+                          className="px-3 py-2 rounded bg-surface-container-low border border-outline-variant hover:border-tertiary text-on-surface-variant hover:text-tertiary font-label text-label-md cursor-pointer"
                         >
-                          Watch Standings
+                          Details
                         </button>
-                      )}
 
-                      {item.status === 'upcoming' && (
-                        <button
-                          type="button"
-                          disabled={closed && !joined}
-                          onClick={() => setJoinTarget(item)}
-                          className={`px-gutter-md py-2 rounded font-label text-label-lg transition-transform duration-150 whitespace-nowrap shrink-0 cursor-pointer border-2 disabled:opacity-50 disabled:cursor-not-allowed ${
-                            joined
-                              ? 'bg-surface-container-high text-success border-success'
-                              : 'bg-primary-container text-on-primary-container border-volt shadow-[2px_2px_0_0] shadow-volt hover:-translate-x-0.5 hover:-translate-y-0.5'
-                          }`}
-                        >
-                          {joined ? 'Slot Confirmed' : closed ? 'Slots Full' : 'Join Tournament'}
-                        </button>
-                      )}
+                        {item.status === 'live' && (
+                          <button
+                            type="button"
+                            onClick={() => setStandingsTarget(item)}
+                            className="px-gutter-md py-2 rounded bg-surface-container-high border-2 border-tertiary text-tertiary hover:bg-tertiary hover:text-on-tertiary font-label text-label-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            Watch Standings
+                          </button>
+                        )}
 
-                      {item.status === 'completed' && (
-                        <button
-                          type="button"
-                          onClick={() => setStandingsTarget(item)}
-                          className="px-gutter-md py-2 rounded bg-surface-container-high border-2 border-primary text-primary hover:bg-primary hover:text-on-primary font-label text-label-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          Final Bracket
-                        </button>
-                      )}
+                        {item.status === 'upcoming' && (
+                          <button
+                            type="button"
+                            disabled={closed && !joined}
+                            onClick={() => setJoinTarget(item)}
+                            className={`px-gutter-md py-2 rounded font-label text-label-lg transition-transform duration-150 whitespace-nowrap shrink-0 cursor-pointer border-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+                              joined
+                                ? 'bg-surface-container-high text-success border-success'
+                                : 'bg-primary-container text-on-primary-container border-volt shadow-[2px_2px_0_0] shadow-volt hover:-translate-x-0.5 hover:-translate-y-0.5'
+                            }`}
+                          >
+                            {joined ? 'Slot Confirmed' : closed ? 'Slots Full' : 'Join Tournament'}
+                          </button>
+                        )}
+
+                        {item.status === 'completed' && (
+                          <button
+                            type="button"
+                            onClick={() => setStandingsTarget(item)}
+                            className="px-gutter-md py-2 rounded bg-surface-container-high border-2 border-primary text-primary hover:bg-primary hover:text-on-primary font-label text-label-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            Final Bracket
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -2223,6 +2436,14 @@ export default function App() {
 
       <ReceiptModal transaction={receiptTx} onClose={() => setReceiptTx(null)} />
 
+      <TournamentDetailsModal
+        tournament={detailsTarget}
+        alreadyJoined={detailsTarget ? isJoined(detailsTarget.id) : false}
+        onClose={() => setDetailsTarget(null)}
+        onJoin={(t) => setJoinTarget(t)}
+        onViewStandings={(t) => setStandingsTarget(t)}
+      />
+
       <StandingsModal
         tournament={standingsTarget}
         onClose={() => setStandingsTarget(null)}
@@ -2240,6 +2461,7 @@ export default function App() {
         signingIn={signingIn}
         onClose={() => setAuthMode(null)}
         onGoogleSignIn={handleGoogleSignIn}
+        onGoogleRedirectSignIn={handleGoogleRedirectSignIn}
         onSaveProfile={handleSaveProfile}
         onSignOut={handleSignOut}
       />

@@ -1,14 +1,9 @@
 import {
-  Activity,
-  BarChart3,
   Bell,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
   Crosshair,
   ExternalLink,
-  Flag,
-  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -16,7 +11,6 @@ import {
   ShieldCheck,
   Swords,
   Trophy,
-  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -29,6 +23,7 @@ interface AdminLayoutProps {
   activeSection: AdminSection;
   openReportsCount: number;
   pendingPaymentsCount: number;
+  pendingApprovalsCount?: number;
   onSelectSection: (section: AdminSection) => void;
   onNavigatePublic: () => void;
   onLogout: () => void;
@@ -40,25 +35,63 @@ const NAV_ITEMS: {
   label: string;
   icon: typeof LayoutDashboard;
 }[] = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'tournaments', label: 'Tournaments', icon: Trophy },
-  { id: 'matches', label: 'Matches', icon: Swords },
-  { id: 'players', label: 'Players', icon: UserCheck },
-  { id: 'teams', label: 'Teams', icon: Users },
-  { id: 'leaderboards', label: 'Leaderboards', icon: BarChart3 },
-  { id: 'transactions', label: 'Payments', icon: CreditCard },
-  { id: 'reports', label: 'Reports', icon: Flag },
-  { id: 'announcements', label: 'Announcements', icon: Bell },
-  { id: 'website', label: 'Website Management', icon: Globe },
+  { id: 'players_teams', label: 'Players & Teams', icon: Users },
+  { id: 'matches', label: 'Match Management', icon: Swords },
+  { id: 'leaderboards', label: 'Results & Leaderboard', icon: Trophy },
+  { id: 'announcements', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Settings', icon: Settings },
-  { id: 'audit_logs', label: 'Audit Logs', icon: Activity },
 ];
+
+function resolveHighlightedNav(section: AdminSection): AdminSection {
+  if (section === 'players' || section === 'teams') return 'players_teams';
+  if (
+    section === 'transactions' ||
+    section === 'reports' ||
+    section === 'website' ||
+    section === 'audit_logs'
+  ) {
+    return 'settings';
+  }
+  return section;
+}
+
+function resolvePageTitle(section: AdminSection): string {
+  switch (section) {
+    case 'overview':
+      return 'Dashboard';
+    case 'tournaments':
+      return 'Tournaments';
+    case 'players_teams':
+    case 'players':
+    case 'teams':
+      return 'Players & Teams';
+    case 'matches':
+      return 'Match Management';
+    case 'leaderboards':
+      return 'Results & Leaderboard';
+    case 'announcements':
+      return 'Notifications';
+    case 'transactions':
+      return 'Settings · Payments & Manual QR';
+    case 'reports':
+      return 'Settings · Player Reports';
+    case 'website':
+      return 'Settings · Website CMS';
+    case 'audit_logs':
+      return 'Settings · Audit Logs';
+    case 'settings':
+      return 'Settings';
+  }
+}
 
 export function AdminLayout({
   user,
   activeSection,
   openReportsCount,
   pendingPaymentsCount,
+  pendingApprovalsCount = 0,
   onSelectSection,
   onNavigatePublic,
   onLogout,
@@ -67,24 +100,39 @@ export function AdminLayout({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const allowedItems = NAV_ITEMS.filter((item) => canAccessSection(user.role, item.id));
-  const activeItem = NAV_ITEMS.find((i) => i.id === activeSection) || NAV_ITEMS[0];
+  const allowedItems = NAV_ITEMS.filter((item) => {
+    if (item.id === 'settings') {
+      return (
+        canAccessSection(user.role, 'settings') ||
+        canAccessSection(user.role, 'reports') ||
+        canAccessSection(user.role, 'website') ||
+        canAccessSection(user.role, 'audit_logs')
+      );
+    }
+    return canAccessSection(user.role, item.id);
+  });
+
+  const highlightedNav = resolveHighlightedNav(activeSection);
+  const pageTitle = resolvePageTitle(activeSection);
+  const settingsBadgeCount = openReportsCount + pendingPaymentsCount;
 
   const renderSidebarContent = (isMobile: boolean) => (
-    <div className="flex flex-col h-full justify-between bg-surface-container-lowest border-r border-primary-container/50">
+    <div className="flex flex-col h-full justify-between bg-[#12151D] border-r border-white/10">
       <div>
         {/* Brand Header */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-outline-variant/40">
+        <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <span className="w-9 h-9 rounded bg-primary-container border-2 border-volt flex items-center justify-center shrink-0">
-              <Crosshair className="w-5 h-5 text-volt" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-md bg-volt/15 border border-volt/60 flex items-center justify-center shrink-0">
+              <Crosshair className="w-4 h-4 text-volt" aria-hidden="true" />
             </span>
             {(!collapsed || isMobile) && (
               <div className="flex flex-col leading-tight">
-                <span className="font-headline text-title-md text-on-surface whitespace-nowrap">
+                <span className="font-headline text-base text-white tracking-tight whitespace-nowrap">
                   ARENA<span className="text-volt">X</span>
                 </span>
-                <span className="font-mono text-[10px] text-tertiary">ADMIN CONSOLE</span>
+                <span className="font-mono text-[10px] text-tertiary tracking-wider">
+                  ESPORTS ADMIN
+                </span>
               </div>
             )}
           </div>
@@ -93,7 +141,7 @@ export function AdminLayout({
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close sidebar"
-              className="p-1.5 rounded text-on-surface-variant hover:text-on-surface cursor-pointer"
+              className="p-1.5 rounded text-slate-400 hover:text-white cursor-pointer"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -102,7 +150,7 @@ export function AdminLayout({
               type="button"
               onClick={() => setCollapsed((c) => !c)}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="p-1.5 rounded bg-surface-container text-on-surface-variant hover:text-volt cursor-pointer"
+              className="p-1.5 rounded bg-white/5 text-slate-400 hover:text-volt cursor-pointer"
             >
               {collapsed ? (
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -113,16 +161,16 @@ export function AdminLayout({
           )}
         </div>
 
-        {/* Navigation Links */}
+        {/* 7-Item Sidebar Navigation */}
         <nav aria-label="Admin sidebar navigation" className="p-2.5 flex flex-col gap-1">
           {allowedItems.map((item) => {
             const Icon = item.icon;
-            const active = activeSection === item.id;
+            const active = highlightedNav === item.id;
             const badgeCount =
-              item.id === 'reports'
-                ? openReportsCount
-                : item.id === 'transactions'
-                ? pendingPaymentsCount
+              item.id === 'players_teams'
+                ? pendingApprovalsCount
+                : item.id === 'settings'
+                ? settingsBadgeCount
                 : 0;
 
             return (
@@ -134,10 +182,10 @@ export function AdminLayout({
                   setMobileMenuOpen(false);
                 }}
                 title={collapsed && !isMobile ? item.label : undefined}
-                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded text-left transition-colors cursor-pointer ${
+                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-md text-left transition-colors cursor-pointer ${
                   active
-                    ? 'bg-primary-container text-on-primary-container border border-volt/80'
-                    : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface border border-transparent'
+                    ? 'bg-volt/12 text-volt border border-volt/50'
+                    : 'text-slate-300 hover:bg-white/5 hover:text-white border border-transparent'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -146,11 +194,11 @@ export function AdminLayout({
                     aria-hidden="true"
                   />
                   {(!collapsed || isMobile) && (
-                    <span className="font-label text-label-md truncate">{item.label}</span>
+                    <span className="font-medium text-sm truncate">{item.label}</span>
                   )}
                 </span>
                 {(!collapsed || isMobile) && badgeCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-magenta text-on-magenta font-mono text-[10px] font-bold tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded bg-tertiary/20 border border-tertiary/40 text-tertiary font-mono text-[10px] font-semibold tabular-nums">
                     {badgeCount}
                   </span>
                 )}
@@ -160,12 +208,20 @@ export function AdminLayout({
         </nav>
       </div>
 
-      {/* Logout Footer */}
-      <div className="p-3 border-t border-outline-variant/40">
+      {/* Signed-in User & Logout Footer */}
+      <div className="p-3 border-t border-white/10 flex flex-col gap-2">
+        {(!collapsed || isMobile) && (
+          <div className="px-2 py-1.5 rounded bg-white/[0.03] border border-white/10">
+            <p className="text-xs font-medium text-white truncate">{user.name}</p>
+            <p className="font-mono text-[10px] text-tertiary truncate">
+              {getRoleLabel(user.role)}
+            </p>
+          </div>
+        )}
         <button
           type="button"
           onClick={onLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded bg-surface-container border border-error/50 text-error hover:bg-error/10 font-label text-label-md cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-white/[0.03] border border-error/40 text-error hover:bg-error/10 text-xs font-semibold cursor-pointer"
         >
           <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
           {(!collapsed || isMobile) && <span>Logout</span>}
@@ -175,11 +231,11 @@ export function AdminLayout({
   );
 
   return (
-    <div className="min-h-screen bg-background text-on-background flex">
-      {/* Desktop Collapsible Sidebar */}
+    <div className="min-h-screen bg-[#0B0D12] text-slate-100 flex">
+      {/* Desktop Compact Collapsible Sidebar */}
       <aside
-        className={`hidden lg:block shrink-0 transition-all duration-200 ${
-          collapsed ? 'w-[76px]' : 'w-[260px]'
+        className={`hidden lg:block shrink-0 transition-all duration-150 ${
+          collapsed ? 'w-[72px]' : 'w-[240px]'
         }`}
       >
         <div className="sticky top-0 h-screen overflow-y-auto">{renderSidebarContent(false)}</div>
@@ -188,51 +244,50 @@ export function AdminLayout({
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="w-72 max-w-[85vw] h-full overflow-y-auto shadow-2xl">
+          <div className="w-72 max-w-[85vw] h-full overflow-y-auto">
             {renderSidebarContent(true)}
           </div>
           <button
             type="button"
             aria-label="Dismiss navigation"
             onClick={() => setMobileMenuOpen(false)}
-            className="flex-1 bg-black/70"
+            className="flex-1 bg-black/75"
           />
         </div>
       )}
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar Contract */}
-        <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-surface-container-lowest/95 backdrop-blur-md border-b border-primary-container/50 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-[#12151D]/95 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open admin sidebar"
-              className="lg:hidden p-2 rounded bg-surface-container border border-outline-variant text-on-surface cursor-pointer"
+              className="lg:hidden p-2 rounded-md bg-[#181C26] border border-white/15 text-slate-100 cursor-pointer"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="hidden sm:inline font-mono text-mono-sm text-outline">
-                ArenaX Admin /
+              <span className="hidden sm:inline font-mono text-xs text-slate-400">
+                ArenaX /
               </span>
-              <h1 className="font-headline text-title-lg text-on-surface truncate">
-                {activeItem.label}
+              <h1 className="font-headline text-lg sm:text-xl text-white truncate">
+                {pageTitle}
               </h1>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container border border-tertiary/50 font-mono text-mono-sm text-tertiary whitespace-nowrap">
-              <ShieldCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-              {getRoleLabel(user.role)} · 2FA
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#181C26] border border-white/10 font-mono text-xs text-tertiary whitespace-nowrap">
+              <ShieldCheck className="w-3.5 h-3.5 text-volt" aria-hidden="true" />
+              {getRoleLabel(user.role)}
             </span>
 
             <button
               type="button"
               onClick={onNavigatePublic}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container border border-volt/70 text-volt hover:bg-volt hover:text-on-volt font-label text-label-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#181C26] border border-volt/50 text-volt hover:bg-volt hover:text-on-volt text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Public Site</span>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -240,7 +295,7 @@ export function AdminLayout({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 max-w-[1400px] w-full mx-auto">{children}</main>
       </div>
     </div>
   );

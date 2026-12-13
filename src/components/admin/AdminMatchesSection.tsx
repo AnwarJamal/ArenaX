@@ -1,6 +1,7 @@
 import {
   Award,
   CheckCircle2,
+  Clock,
   Crown,
   GitBranch,
   KeyRound,
@@ -58,6 +59,16 @@ interface WinnerDraftState {
   submitting: boolean;
 }
 
+function isoToLocalInput(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
 export function AdminMatchesSection({
   matches,
   tournaments,
@@ -74,6 +85,11 @@ export function AdminMatchesSection({
   const [editingMatchId, setEditingMatchId] = useState<string | null>(null);
   const [draftScores, setDraftScores] = useState<MatchTeamScore[]>([]);
   const [auditReason, setAuditReason] = useState('');
+
+  // Inline Room Credential Drafts
+  const [roomDrafts, setRoomDrafts] = useState<
+    Record<string, { roomId: string; passcode: string; releaseIsoLocal: string; scheduleText: string }>
+  >({});
 
   // Winner selection panel state
   const [winnerPanelMatchId, setWinnerPanelMatchId] = useState<string | null>(null);
@@ -93,8 +109,10 @@ export function AdminMatchesSection({
   const [newTournamentId, setNewTournamentId] = useState<string>(tournaments[0]?.id || '');
   const [newRoundName, setNewRoundName] = useState('Round 1 · Qualifier');
   const [newGroupName, setNewGroupName] = useState('Group A');
+  const [newScheduleIst, setNewScheduleIst] = useState('');
   const [newRoomId, setNewRoomId] = useState('');
   const [newPasscode, setNewPasscode] = useState('');
+  const [newReleaseAtLocal, setNewReleaseAtLocal] = useState('');
   const [bracketGroupCount, setBracketGroupCount] = useState(2);
 
   const canManage = hasPermission(userRole, 'manage_matches');
@@ -144,6 +162,9 @@ export function AdminMatchesSection({
     e.preventDefault();
     const targetId = newTournamentId || tournaments[0]?.id;
     if (!targetId) return;
+    const parentT = tournamentById.get(targetId);
+    const releaseIso = newReleaseAtLocal ? new Date(newReleaseAtLocal).toISOString() : undefined;
+
     const res = await fetch('/api/admin/matches', {
       method: 'POST',
       headers: {
@@ -152,18 +173,29 @@ export function AdminMatchesSection({
       },
       body: JSON.stringify({
         tournamentId: targetId,
-        roundName: newRoundName,
-        groupName: newGroupName,
-        roomId: newRoomId || undefined,
-        passcode: newPasscode || undefined,
+        roundName: newRoundName.trim() || 'Round 1 · Qualifier',
+        groupName: newGroupName.trim() || 'Group A',
+        matchDateTimeIst: newScheduleIst.trim() || parentT?.matchDateTimeIst || 'Scheduled IST',
+        roomId: newRoomId.trim() || undefined,
+        passcode: newPasscode.trim() || undefined,
+        roomReleaseAtIso: releaseIso,
+        roomReleaseScheduledAt: releaseIso
+          ? `${new Date(releaseIso).toLocaleString('en-IN', {
+              timeZone: 'Asia/Kolkata',
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            })} IST`
+          : undefined,
         verifiedParticipantsOnly: true,
       }),
     });
     if (res.ok) {
       setNewRoomId('');
       setNewPasscode('');
+      setNewReleaseAtLocal('');
+      setNewScheduleIst('');
       await onRefresh();
-      onFeedback(`Added ${newRoundName} (${newGroupName}).`);
+      onFeedback(`Created ${newRoundName} (${newGroupName}).`);
     }
   };
 
@@ -181,8 +213,35 @@ export function AdminMatchesSection({
     });
     if (res.ok) {
       await onRefresh();
-      onFeedback('Match updated and synchronized.');
+      onFeedback('Match settings and credentials saved.');
     }
+  };
+
+  const getRoomDraft = (m: MatchItem) =>
+    roomDrafts[m.id] || {
+      roomId: m.roomId,
+      passcode: m.passcode,
+      releaseIsoLocal: isoToLocalInput(m.roomReleaseAtIso),
+      scheduleText: m.matchDateTimeIst,
+    };
+
+  const saveRoomDetails = async (m: MatchItem, publishNow?: boolean) => {
+    const draft = getRoomDraft(m);
+    const nextIso = draft.releaseIsoLocal ? new Date(draft.releaseIsoLocal).toISOString() : '';
+    await handlePatchMatch(m.id, {
+      roomId: draft.roomId.trim() || m.roomId,
+      passcode: draft.passcode.trim() || m.passcode,
+      matchDateTimeIst: draft.scheduleText.trim() || m.matchDateTimeIst,
+      roomReleaseAtIso: nextIso || undefined,
+      roomReleaseScheduledAt: nextIso
+        ? `${new Date(nextIso).toLocaleString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })} IST`
+        : m.roomReleaseScheduledAt,
+      ...(typeof publishNow === 'boolean' ? { roomReleased: publishNow } : {}),
+    });
   };
 
   const openScoreEditor = (m: MatchItem) => {
@@ -358,22 +417,22 @@ export function AdminMatchesSection({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Bracket Generator & Match Creation Bar */}
+      {/* Create Match Round & Schedule Panel */}
       {canManage && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <form
             onSubmit={handleCreateMatch}
-            className="lg:col-span-8 p-4 rounded-md bg-surface-container border border-outline-variant/50 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+            className="lg:col-span-9 p-4 rounded-lg bg-[#141720] border border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
           >
             <div className="sm:col-span-2 flex flex-col gap-1">
-              <label htmlFor="m-tourney" className="font-label text-label-md text-outline">
-                TOURNAMENT
+              <label htmlFor="m-tourney" className="text-xs font-semibold text-slate-300">
+                Tournament
               </label>
               <select
                 id="m-tourney"
                 value={newTournamentId}
                 onChange={(e) => setNewTournamentId(e.target.value)}
-                className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
               >
                 {tournaments.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -383,48 +442,101 @@ export function AdminMatchesSection({
               </select>
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="m-round" className="font-label text-label-md text-outline">
-                ROUND
+              <label htmlFor="m-round" className="text-xs font-semibold text-slate-300">
+                Match Round
               </label>
               <input
                 id="m-round"
                 type="text"
                 value={newRoundName}
                 onChange={(e) => setNewRoundName(e.target.value)}
-                className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="m-group" className="font-label text-label-md text-outline">
-                GROUP
+              <label htmlFor="m-group" className="text-xs font-semibold text-slate-300">
+                Group / Lobby
               </label>
               <input
                 id="m-group"
                 type="text"
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
-                className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
               />
             </div>
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-volt text-on-volt border-2 border-on-volt font-label text-label-md cursor-pointer"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              Add Match
-            </button>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="m-room" className="text-xs font-semibold text-slate-300">
+                Room ID
+              </label>
+              <input
+                id="m-room"
+                type="text"
+                value={newRoomId}
+                onChange={(e) => setNewRoomId(e.target.value)}
+                placeholder="Auto or custom"
+                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm font-mono text-white"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="m-pass" className="text-xs font-semibold text-slate-300">
+                Room Password
+              </label>
+              <input
+                id="m-pass"
+                type="text"
+                value={newPasscode}
+                onChange={(e) => setNewPasscode(e.target.value)}
+                placeholder="Auto or custom"
+                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm font-mono text-white"
+              />
+            </div>
+            <div className="sm:col-span-2 flex flex-col gap-1">
+              <label htmlFor="m-sched" className="text-xs font-semibold text-slate-300">
+                Match Schedule (IST)
+              </label>
+              <input
+                id="m-sched"
+                type="text"
+                value={newScheduleIst}
+                onChange={(e) => setNewScheduleIst(e.target.value)}
+                placeholder="e.g. Dec 20 · 20:00 IST"
+                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm font-mono text-white"
+              />
+            </div>
+            <div className="sm:col-span-2 flex flex-col gap-1">
+              <label htmlFor="m-release-at" className="text-xs font-semibold text-slate-300">
+                Credential Release Time (Optional)
+              </label>
+              <input
+                id="m-release-at"
+                type="datetime-local"
+                value={newReleaseAtLocal}
+                onChange={(e) => setNewReleaseAtLocal(e.target.value)}
+                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm font-mono text-white"
+              />
+            </div>
+            <div className="sm:col-span-2 flex justify-end">
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-volt text-on-volt font-semibold text-sm hover:brightness-105 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                Create Match Round
+              </button>
+            </div>
           </form>
 
-          <div className="lg:col-span-4 p-4 rounded-md bg-surface-container border border-tertiary/50 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div className="flex flex-col gap-1 flex-1 min-w-0">
-              <label htmlFor="bracket-groups" className="font-label text-label-md text-tertiary">
-                BRACKET GROUPS
+          <div className="lg:col-span-3 p-4 rounded-lg bg-[#141720] border border-tertiary/35 flex flex-col justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="bracket-groups" className="text-xs font-semibold text-tertiary">
+                Quick Bracket Generator
               </label>
               <select
                 id="bracket-groups"
                 value={bracketGroupCount}
                 onChange={(e) => setBracketGroupCount(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
               >
                 <option value={2}>2 Groups (A / B)</option>
                 <option value={4}>4 Groups (A – D)</option>
@@ -434,9 +546,9 @@ export function AdminMatchesSection({
             <button
               type="button"
               onClick={handleGenerateBracket}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-primary-container text-on-primary-container border border-volt font-label text-label-md whitespace-nowrap cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-[#1C212E] border border-tertiary/50 text-tertiary hover:bg-tertiary/10 font-semibold text-sm cursor-pointer"
             >
-              <GitBranch className="w-4 h-4 text-volt" aria-hidden="true" />
+              <GitBranch className="w-4 h-4" aria-hidden="true" />
               Generate Bracket
             </button>
           </div>
@@ -447,8 +559,8 @@ export function AdminMatchesSection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Swords className="w-4 h-4 text-tertiary" aria-hidden="true" />
-          <span className="font-label text-label-md text-on-surface">
-            Active &amp; Scheduled Matches ({visibleMatches.length})
+          <span className="text-sm font-semibold text-white">
+            Matches &amp; Room Credentials ({visibleMatches.length})
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -456,9 +568,9 @@ export function AdminMatchesSection({
             aria-label="Filter matches by format"
             value={formatFilter}
             onChange={(e) => setFormatFilter(e.target.value as 'all' | TournamentFormat)}
-            className="px-3 py-2 rounded bg-surface-container border border-outline-variant text-sm text-on-surface"
+            className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
           >
-            <option value="all">All Formats</option>
+            <option value="all">All Modes</option>
             <option value="Solo">Solo</option>
             <option value="Duo">Duo</option>
             <option value="Squad">Squad</option>
@@ -468,7 +580,7 @@ export function AdminMatchesSection({
             aria-label="Filter matches by tournament"
             value={selectedTournamentId}
             onChange={(e) => setSelectedTournamentId(e.target.value)}
-            className="px-3 py-2 rounded bg-surface-container border border-outline-variant text-sm text-on-surface"
+            className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
           >
             <option value="all">All Tournaments</option>
             {tournaments.map((t) => (
@@ -480,13 +592,13 @@ export function AdminMatchesSection({
         </div>
       </div>
 
-      {/* Matches Grid */}
+      {/* Matches List */}
       {visibleMatches.length === 0 ? (
-        <div className="p-8 rounded-md bg-surface-container border border-outline-variant/50 text-center flex flex-col items-center gap-2">
+        <div className="p-8 rounded-lg bg-[#141720] border border-white/10 text-center flex flex-col items-center gap-2">
           <Trophy className="w-7 h-7 text-tertiary" aria-hidden="true" />
-          <p className="font-title text-title-md text-on-surface">No Matches Found</p>
-          <p className="text-sm text-on-surface-variant max-w-md">
-            Create a match or click Generate Bracket above to populate lobbies and choose winners according to the tournament format.
+          <p className="font-headline text-base text-white">No Matches Created Yet</p>
+          <p className="text-sm text-slate-400 max-w-md">
+            Create a match round above to set Room ID, Password, and release time for registered participants.
           </p>
         </div>
       ) : (
@@ -507,29 +619,28 @@ export function AdminMatchesSection({
               teams,
               players,
             });
+            const draft = getRoomDraft(m);
 
             return (
               <article
                 key={m.id}
                 data-testid={`admin-match-card-${m.id}`}
-                className="p-4 sm:p-5 rounded-md bg-surface-container border border-outline-variant/60 flex flex-col gap-4"
+                className="p-4 sm:p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-primary-container border border-volt/70 font-label text-[11px] text-volt uppercase">
-                        {matchFormat} FORMAT
+                      <span className="px-2 py-0.5 rounded bg-volt/15 border border-volt/40 font-mono text-[11px] text-volt uppercase">
+                        {matchFormat}
                       </span>
-                      <span className="font-label text-label-md text-tertiary">
+                      <span className="text-xs font-semibold text-tertiary">
                         {m.tournamentTitle}
                       </span>
-                      <span className="font-mono text-[11px] text-outline">
+                      <span className="font-mono text-[11px] text-slate-400">
                         · {m.groupName} · {m.matchDateTimeIst}
                       </span>
                     </div>
-                    <h3 className="font-headline text-title-lg text-on-surface mt-1">
-                      {m.roundName}
-                    </h3>
+                    <h3 className="font-headline text-lg text-white mt-1">{m.roundName}</h3>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -540,10 +651,10 @@ export function AdminMatchesSection({
                           choosingWinner ? setWinnerPanelMatchId(null) : openWinnerChooser(m)
                         }
                         aria-label={`${m.winnerName ? 'Change' : 'Choose'} winner for ${m.roundName}`}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-label text-label-md border cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold text-xs cursor-pointer ${
                           choosingWinner
-                            ? 'bg-magenta text-on-magenta border-on-magenta'
-                            : 'bg-volt text-on-volt border-on-volt shadow-[2px_2px_0_0] shadow-magenta'
+                            ? 'bg-white/10 text-white border border-white/20'
+                            : 'bg-volt text-on-volt'
                         }`}
                       >
                         <Crown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -560,35 +671,38 @@ export function AdminMatchesSection({
                       value={m.status}
                       disabled={!canManage}
                       onChange={(e) =>
-                        handlePatchMatch(m.id, { status: e.target.value as MatchStatus })
+                        void handlePatchMatch(m.id, { status: e.target.value as MatchStatus })
                       }
-                      className="px-2.5 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-xs font-label text-on-surface"
+                      className="px-2.5 py-1.5 rounded-md bg-[#0E1016] border border-white/15 text-xs font-semibold text-white"
                     >
                       <option value="upcoming">Upcoming</option>
                       <option value="live">Live</option>
                       <option value="completed">Completed</option>
+                      <option value="postponed">Postponed</option>
                       <option value="cancelled">Cancelled</option>
                     </select>
 
                     <button
                       type="button"
                       disabled={!canManage}
-                      onClick={() => handlePatchMatch(m.id, { roomReleased: !m.roomReleased })}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-label text-label-md border cursor-pointer ${
+                      onClick={() =>
+                        void handlePatchMatch(m.id, { roomReleased: !m.roomReleased })
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border cursor-pointer ${
                         m.roomReleased
-                          ? 'bg-success/20 text-success border-success/60'
-                          : 'bg-surface-container-high text-warning border-warning/60'
+                          ? 'bg-success/15 text-success border-success/40'
+                          : 'bg-[#1C212E] text-warning border-warning/40'
                       }`}
                     >
                       {m.roomReleased ? (
                         <>
                           <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
-                          Credentials Released
+                          Room Published
                         </>
                       ) : (
                         <>
                           <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                          Schedule Locked
+                          Publish Room Details
                         </>
                       )}
                     </button>
@@ -599,27 +713,27 @@ export function AdminMatchesSection({
                 {m.winnerName && (
                   <div
                     data-testid={`match-winner-banner-${m.id}`}
-                    className="p-3.5 rounded-md bg-surface-container-lowest border-2 border-volt shadow-[3px_3px_0_0] shadow-magenta flex flex-wrap items-center justify-between gap-3"
+                    className="p-3.5 rounded-md bg-[#0E1016] border border-volt/50 flex flex-wrap items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-10 h-10 rounded bg-volt text-on-volt flex items-center justify-center shrink-0">
-                        <Crown className="w-5 h-5" aria-hidden="true" />
+                      <span className="w-9 h-9 rounded-md bg-volt text-on-volt flex items-center justify-center shrink-0">
+                        <Crown className="w-4 h-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-label text-[11px] text-volt uppercase">
-                            OFFICIAL {(m.winnerFormat || matchFormat).toUpperCase()} MATCH WINNER
+                          <span className="font-mono text-[11px] text-volt uppercase">
+                            OFFICIAL {(m.winnerFormat || matchFormat).toUpperCase()} WINNER
                           </span>
                           {m.winnerScoreline && (
-                            <span className="px-2 py-0.5 rounded bg-surface-container-high border border-tertiary/50 font-mono text-[11px] text-tertiary">
+                            <span className="px-2 py-0.5 rounded bg-[#181C26] border border-tertiary/40 font-mono text-[11px] text-tertiary">
                               {m.winnerScoreline}
                             </span>
                           )}
                         </div>
-                        <p className="font-headline text-title-md text-on-surface truncate">
+                        <p className="font-semibold text-base text-white truncate">
                           {m.winnerName}
                         </p>
-                        <p className="font-mono text-[11px] text-on-surface-variant">
+                        <p className="font-mono text-[11px] text-slate-400">
                           {m.runnerUpName ? `Runner-Up: ${m.runnerUpName} · ` : ''}
                           Declared by {m.winnerDeclaredBy || 'Admin'}
                         </p>
@@ -631,7 +745,7 @@ export function AdminMatchesSection({
                         type="button"
                         onClick={() => void handleClearWinner(m)}
                         aria-label={`Clear winner for ${m.roundName}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant hover:border-error text-xs font-label text-error cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#1C212E] border border-white/15 hover:border-error text-xs font-semibold text-error cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                         Clear Winner
@@ -645,31 +759,26 @@ export function AdminMatchesSection({
                   <form
                     onSubmit={(e) => void handleDeclareWinner(e, m)}
                     data-testid={`winner-chooser-form-${m.id}`}
-                    className="p-4 rounded-md bg-surface-container-low border-2 border-tertiary/80 flex flex-col gap-3.5"
+                    className="p-4 rounded-md bg-[#0E1016] border border-tertiary/50 flex flex-col gap-3.5"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/40 pb-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                       <div className="flex items-center gap-2">
                         <Award className="w-4 h-4 text-volt" aria-hidden="true" />
-                        <span className="font-label text-label-md text-volt uppercase">
+                        <span className="font-mono text-xs font-semibold text-volt uppercase">
                           CHOOSE {matchFormat.toUpperCase()} MATCH WINNER
                         </span>
                       </div>
                       <span className="font-mono text-[11px] text-tertiary">
-                        {parentTournament?.matchMode || `${matchFormat} Format`} ·{' '}
-                        {contenderOptions.length}{' '}
-                        {contenderOptions.length === 1 ? 'contender' : 'contenders'} detected
+                        {contenderOptions.length} contenders
                       </span>
                     </div>
 
-                    <p className="text-xs text-on-surface-variant">{fmtConfig.helperText}</p>
+                    <p className="text-xs text-slate-400">{fmtConfig.helperText}</p>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor={`win-select-${m.id}`}
-                          className="font-label text-label-md text-on-surface"
-                        >
-                          {fmtConfig.selectLabel.toUpperCase()}
+                        <label htmlFor={`win-select-${m.id}`} className="text-xs font-semibold text-slate-300">
+                          {fmtConfig.selectLabel}
                         </label>
                         <select
                           id={`win-select-${m.id}`}
@@ -684,7 +793,7 @@ export function AdminMatchesSection({
                               error: '',
                             }));
                           }}
-                          className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                          className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
                         >
                           <option value="">Select {fmtConfig.contenderNoun}...</option>
                           {contenderOptions.map((opt) => (
@@ -700,7 +809,6 @@ export function AdminMatchesSection({
                         {winnerDraft.winnerSelect === CUSTOM_CONTENDER_VALUE && (
                           <input
                             type="text"
-                            aria-label={`Custom ${fmtConfig.contenderNoun} winner name`}
                             value={winnerDraft.customWinnerName}
                             onChange={(e) =>
                               setWinnerDraft((prev) => ({
@@ -710,17 +818,14 @@ export function AdminMatchesSection({
                               }))
                             }
                             placeholder={fmtConfig.customPlaceholder}
-                            className="mt-1.5 px-3 py-2 rounded bg-surface-container-lowest border border-tertiary text-sm text-on-surface"
+                            className="mt-1 px-3 py-2 rounded-md bg-[#141720] border border-tertiary/50 text-sm text-white"
                           />
                         )}
                       </div>
 
                       <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor={`runner-select-${m.id}`}
-                          className="font-label text-label-md text-outline"
-                        >
-                          {fmtConfig.runnerUpLabel.toUpperCase()}
+                        <label htmlFor={`runner-select-${m.id}`} className="text-xs font-semibold text-slate-300">
+                          {fmtConfig.runnerUpLabel}
                         </label>
                         <select
                           id={`runner-select-${m.id}`}
@@ -732,7 +837,7 @@ export function AdminMatchesSection({
                               error: '',
                             }))
                           }
-                          className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                          className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
                         >
                           <option value="">None / Not Specified</option>
                           {contenderOptions
@@ -745,15 +850,12 @@ export function AdminMatchesSection({
                                 {opt.name} — {opt.subtitle}
                               </option>
                             ))}
-                          <option value={CUSTOM_CONTENDER_VALUE}>
-                            + Enter custom Runner-Up name...
-                          </option>
+                          <option value={CUSTOM_CONTENDER_VALUE}>+ Custom Runner-Up...</option>
                         </select>
 
                         {winnerDraft.runnerUpSelect === CUSTOM_CONTENDER_VALUE && (
                           <input
                             type="text"
-                            aria-label={`Custom ${fmtConfig.contenderNoun} runner-up name`}
                             value={winnerDraft.customRunnerUpName}
                             onChange={(e) =>
                               setWinnerDraft((prev) => ({
@@ -763,7 +865,7 @@ export function AdminMatchesSection({
                               }))
                             }
                             placeholder="Enter runner-up name"
-                            className="mt-1.5 px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                            className="mt-1 px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
                           />
                         )}
                       </div>
@@ -771,11 +873,8 @@ export function AdminMatchesSection({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor={`win-scoreline-${m.id}`}
-                          className="font-label text-label-md text-outline"
-                        >
-                          {fmtConfig.scorelineLabel.toUpperCase()}
+                        <label htmlFor={`win-scoreline-${m.id}`} className="text-xs font-semibold text-slate-300">
+                          {fmtConfig.scorelineLabel}
                         </label>
                         <input
                           id={`win-scoreline-${m.id}`}
@@ -785,16 +884,13 @@ export function AdminMatchesSection({
                             setWinnerDraft((prev) => ({ ...prev, scoreline: e.target.value }))
                           }
                           placeholder={fmtConfig.scorelinePlaceholder}
-                          className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                          className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
                         />
                       </div>
 
                       <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor={`win-kills-${m.id}`}
-                          className="font-label text-label-md text-outline"
-                        >
-                          WINNER ELIMINATIONS / KILLS (OPTIONAL)
+                        <label htmlFor={`win-kills-${m.id}`} className="text-xs font-semibold text-slate-300">
+                          Winner Eliminations / Kills (Optional)
                         </label>
                         <input
                           id={`win-kills-${m.id}`}
@@ -805,13 +901,12 @@ export function AdminMatchesSection({
                           onChange={(e) =>
                             setWinnerDraft((prev) => ({ ...prev, winnerKills: e.target.value }))
                           }
-                          placeholder="Leave blank to keep existing kills"
-                          className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant font-mono text-sm text-on-surface"
+                          className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 font-mono text-sm text-white"
                         />
                       </div>
                     </div>
 
-                    <label className="flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={winnerDraft.completeTournament}
@@ -821,10 +916,10 @@ export function AdminMatchesSection({
                             completeTournament: e.target.checked,
                           }))
                         }
-                        className="rounded border-outline-variant bg-surface-container-lowest text-volt"
+                        className="rounded border-white/20 bg-[#141720] text-volt"
                       />
                       <span>
-                        Also mark <strong>{m.tournamentTitle}</strong> as Completed &amp; publish winner to Hall of Fame
+                        Mark <strong>{m.tournamentTitle}</strong> Completed &amp; feature in Hall of Fame
                       </span>
                     </label>
 
@@ -834,126 +929,167 @@ export function AdminMatchesSection({
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setWinnerPanelMatchId(null)}
-                        className="px-3.5 py-2 rounded bg-surface-container-high text-on-surface-variant font-label text-label-md cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-md bg-[#1C212E] text-slate-300 text-xs font-semibold cursor-pointer"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={winnerDraft.submitting}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-volt text-on-volt border-2 border-on-volt shadow-[2px_2px_0_0] shadow-magenta font-label text-label-md cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-volt text-on-volt text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
-                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                        {winnerDraft.submitting
-                          ? 'Saving...'
-                          : `Declare ${matchFormat} Winner`}
+                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        {winnerDraft.submitting ? 'Saving...' : `Declare ${matchFormat} Winner`}
                       </button>
                     </div>
                   </form>
                 )}
 
-                {/* Room Credentials & Restriction Bar */}
-                <div className="p-3 rounded bg-surface-container-low border border-outline-variant/40 grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
-                  <div className="flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-volt shrink-0" aria-hidden="true" />
-                    <div>
-                      <span className="block font-label text-[10px] text-outline">ROOM ID</span>
-                      <input
-                        type="text"
-                        aria-label={`Room ID for ${m.id}`}
-                        defaultValue={m.roomId}
-                        onBlur={(e) => {
-                          if (e.target.value.trim() && e.target.value.trim() !== m.roomId) {
-                            void handlePatchMatch(m.id, { roomId: e.target.value.trim() });
-                          }
-                        }}
-                        className="w-32 px-2 py-1 rounded bg-surface-container-lowest border border-outline-variant font-mono text-xs text-on-surface"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <span className="block font-label text-[10px] text-outline">PASSCODE</span>
+                {/* Room Credentials, Release Time & Participant Gate */}
+                <div className="p-3.5 rounded-md bg-[#0E1016] border border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor={`room-id-${m.id}`} className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+                      <KeyRound className="w-3 h-3 text-volt" aria-hidden="true" />
+                      ROOM ID
+                    </label>
                     <input
+                      id={`room-id-${m.id}`}
                       type="text"
-                      aria-label={`Passcode for ${m.id}`}
-                      defaultValue={m.passcode}
-                      onBlur={(e) => {
-                        if (e.target.value.trim() && e.target.value.trim() !== m.passcode) {
-                          void handlePatchMatch(m.id, { passcode: e.target.value.trim() });
-                        }
-                      }}
-                      className="w-28 px-2 py-1 rounded bg-surface-container-lowest border border-outline-variant font-mono text-xs text-on-surface"
+                      value={draft.roomId}
+                      disabled={!canManage}
+                      onChange={(e) =>
+                        setRoomDrafts((prev) => ({
+                          ...prev,
+                          [m.id]: { ...draft, roomId: e.target.value },
+                        }))
+                      }
+                      className="px-2.5 py-1.5 rounded bg-[#141720] border border-white/15 font-mono text-xs text-white"
                     />
                   </div>
-                  <div>
-                    <span className="block font-label text-[10px] text-outline">
-                      RELEASE WINDOW
-                    </span>
-                    <span className="font-mono text-xs text-on-surface-variant">
-                      {m.roomReleaseScheduledAt}
-                    </span>
+
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor={`room-pass-${m.id}`} className="text-[11px] font-mono text-slate-400">
+                      ROOM PASSWORD
+                    </label>
+                    <input
+                      id={`room-pass-${m.id}`}
+                      type="text"
+                      value={draft.passcode}
+                      disabled={!canManage}
+                      onChange={(e) =>
+                        setRoomDrafts((prev) => ({
+                          ...prev,
+                          [m.id]: { ...draft, passcode: e.target.value },
+                        }))
+                      }
+                      className="px-2.5 py-1.5 rounded bg-[#141720] border border-white/15 font-mono text-xs text-white"
+                    />
                   </div>
-                  <label className="flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer">
+
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor={`room-rel-${m.id}`} className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-tertiary" aria-hidden="true" />
+                      CREDENTIAL RELEASE TIME
+                    </label>
+                    <input
+                      id={`room-rel-${m.id}`}
+                      type="datetime-local"
+                      value={draft.releaseIsoLocal}
+                      disabled={!canManage}
+                      onChange={(e) =>
+                        setRoomDrafts((prev) => ({
+                          ...prev,
+                          [m.id]: { ...draft, releaseIsoLocal: e.target.value },
+                        }))
+                      }
+                      className="px-2.5 py-1.5 rounded bg-[#141720] border border-white/15 font-mono text-xs text-white"
+                    />
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pb-1.5">
                     <input
                       type="checkbox"
                       checked={m.verifiedParticipantsOnly}
+                      disabled={!canManage}
                       onChange={(e) =>
-                        handlePatchMatch(m.id, { verifiedParticipantsOnly: e.target.checked })
+                        void handlePatchMatch(m.id, { verifiedParticipantsOnly: e.target.checked })
                       }
-                      className="rounded border-outline-variant bg-surface-container-lowest text-volt"
+                      className="rounded border-white/20 bg-[#141720] text-volt"
                     />
-                    <span>Verified Participants Only</span>
+                    <span>Eligible Participants Only</span>
                   </label>
+
+                  {canManage && (
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void saveRoomDetails(m)}
+                        className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded bg-[#1C212E] border border-white/15 hover:border-tertiary text-xs font-semibold text-white cursor-pointer"
+                      >
+                        <Save className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+                        Save Room
+                      </button>
+                      {!m.roomReleased && (
+                        <button
+                          type="button"
+                          onClick={() => void saveRoomDetails(m, true)}
+                          className="px-3 py-1.5 rounded bg-volt text-on-volt text-xs font-semibold cursor-pointer"
+                        >
+                          Publish
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Team Scores & Kills/Placement/Penalties */}
+                {/* Lobby Standings */}
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-label text-label-md text-outline">
-                      LOBBY STANDINGS &amp; SCORE ENTRY
+                    <span className="font-mono text-xs text-slate-400">
+                      MATCH STANDINGS ({m.teamScores.length} TEAMS)
                     </span>
                     {canManage && !editing && (
                       <button
                         type="button"
                         onClick={() => openScoreEditor(m)}
-                        className="px-3 py-1 rounded bg-surface-container-high border border-tertiary text-tertiary font-label text-label-md cursor-pointer"
+                        className="px-3 py-1 rounded bg-[#1C212E] border border-tertiary/40 text-tertiary text-xs font-semibold cursor-pointer"
                       >
-                        Edit Kills &amp; Placement
+                        Quick Edit Scores
                       </button>
                     )}
                   </div>
 
                   {m.teamScores.length === 0 ? (
-                    <p className="text-xs text-outline">
-                      No lobby rows recorded yet. Click Choose {matchFormat} Winner above or Generate Bracket to populate contenders.
+                    <p className="text-xs text-slate-400">
+                      No team scores recorded yet. Enter match results in Results &amp; Leaderboard or Generate Bracket.
                     </p>
                   ) : (
-                    <div className="overflow-x-auto rounded border border-outline-variant/40">
+                    <div className="overflow-x-auto rounded-md border border-white/10">
                       <table className="w-full text-left border-collapse text-sm">
                         <thead>
-                          <tr className="bg-surface-container-lowest border-b border-outline-variant/40">
-                            <th className="py-2 px-3 font-label text-[11px] text-tertiary">
-                              {matchFormat === 'Solo' ? 'PLAYER' : 'TEAM / SQUAD'}
+                          <tr className="bg-[#0E1016] border-b border-white/10">
+                            <th className="py-2 px-3 font-mono text-[11px] text-tertiary">
+                              {matchFormat === 'Solo' ? 'PLAYER' : 'TEAM'}
                             </th>
-                            <th className="py-2 px-3 font-label text-[11px] text-tertiary text-right">
-                              KILLS ({scoringRules.killPoints}pt)
+                            <th className="py-2 px-3 font-mono text-[11px] text-tertiary text-right">
+                              KILLS
                             </th>
-                            <th className="py-2 px-3 font-label text-[11px] text-tertiary text-right">
-                              RANK #
+                            <th className="py-2 px-3 font-mono text-[11px] text-tertiary text-right">
+                              RANK
                             </th>
-                            <th className="py-2 px-3 font-label text-[11px] text-tertiary text-right">
+                            <th className="py-2 px-3 font-mono text-[11px] text-tertiary text-right">
                               PENALTY
                             </th>
-                            <th className="py-2 px-3 font-label text-[11px] text-tertiary text-right">
+                            <th className="py-2 px-3 font-mono text-[11px] text-tertiary text-right">
                               TOTAL PTS
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-outline-variant/30">
+                        <tbody className="divide-y divide-white/10">
                           {(editing ? draftScores : m.teamScores).map((row, rIdx) => {
                             const preview = computeTeamMatchTotal(
                               row.kills,
@@ -965,18 +1101,10 @@ export function AdminMatchesSection({
                               Boolean(m.winnerName) &&
                               row.teamName.toLowerCase() === m.winnerName!.toLowerCase();
                             return (
-                              <tr
-                                key={row.teamId + row.teamName}
-                                className={isWinnerRow ? 'bg-volt/10' : ''}
-                              >
-                                <td className="py-2 px-3 font-title text-on-surface">
+                              <tr key={row.teamId + row.teamName} className={isWinnerRow ? 'bg-volt/10' : ''}>
+                                <td className="py-2 px-3 font-medium text-white">
                                   <span className="inline-flex items-center gap-1.5">
-                                    {isWinnerRow && (
-                                      <Crown
-                                        className="w-3.5 h-3.5 text-volt shrink-0"
-                                        aria-hidden="true"
-                                      />
-                                    )}
+                                    {isWinnerRow && <Crown className="w-3.5 h-3.5 text-volt" aria-hidden="true" />}
                                     <span>{row.teamName}</span>
                                   </span>
                                 </td>
@@ -991,7 +1119,7 @@ export function AdminMatchesSection({
                                         next[rIdx] = { ...row, kills: Number(e.target.value) };
                                         setDraftScores(next);
                                       }}
-                                      className="w-16 px-2 py-1 rounded bg-surface-container-lowest border border-outline-variant text-right"
+                                      className="w-16 px-2 py-1 rounded bg-[#0E1016] border border-white/15 text-right text-white"
                                     />
                                   ) : (
                                     row.kills
@@ -1006,13 +1134,10 @@ export function AdminMatchesSection({
                                       value={row.placementRank}
                                       onChange={(e) => {
                                         const next = [...draftScores];
-                                        next[rIdx] = {
-                                          ...row,
-                                          placementRank: Number(e.target.value),
-                                        };
+                                        next[rIdx] = { ...row, placementRank: Number(e.target.value) };
                                         setDraftScores(next);
                                       }}
-                                      className="w-16 px-2 py-1 rounded bg-surface-container-lowest border border-outline-variant text-right"
+                                      className="w-16 px-2 py-1 rounded bg-[#0E1016] border border-white/15 text-right text-white"
                                     />
                                   ) : (
                                     `#${row.placementRank} (${row.placementPts}pt)`
@@ -1026,13 +1151,10 @@ export function AdminMatchesSection({
                                       value={row.penaltyPts}
                                       onChange={(e) => {
                                         const next = [...draftScores];
-                                        next[rIdx] = {
-                                          ...row,
-                                          penaltyPts: Number(e.target.value),
-                                        };
+                                        next[rIdx] = { ...row, penaltyPts: Number(e.target.value) };
                                         setDraftScores(next);
                                       }}
-                                      className="w-16 px-2 py-1 rounded bg-surface-container-lowest border border-outline-variant text-right"
+                                      className="w-16 px-2 py-1 rounded bg-[#0E1016] border border-white/15 text-right text-white"
                                     />
                                   ) : row.penaltyPts > 0 ? (
                                     `-${row.penaltyPts}`
@@ -1057,24 +1179,24 @@ export function AdminMatchesSection({
                         type="text"
                         value={auditReason}
                         onChange={(e) => setAuditReason(e.target.value)}
-                        placeholder="Score update audit note (e.g. Official Match 1 verified)"
-                        className="flex-1 min-w-[220px] px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-xs text-on-surface"
+                        placeholder="Score update note..."
+                        className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-[#0E1016] border border-white/15 text-xs text-white"
                       />
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => setEditingMatchId(null)}
-                          className="px-3 py-1.5 rounded bg-surface-container-high text-on-surface-variant font-label text-label-md cursor-pointer"
+                          className="px-3 py-1.5 rounded bg-[#1C212E] text-slate-300 text-xs font-semibold cursor-pointer"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
-                          onClick={() => saveScores(m.id)}
-                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded bg-volt text-on-volt font-label text-label-md cursor-pointer"
+                          onClick={() => void saveScores(m.id)}
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded bg-volt text-on-volt text-xs font-semibold cursor-pointer"
                         >
                           <Save className="w-3.5 h-3.5" aria-hidden="true" />
-                          Save &amp; Recalculate
+                          Save Scores
                         </button>
                       </div>
                     </div>

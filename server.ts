@@ -22,12 +22,14 @@ import {
   addStaffRosterMember,
   AdminAction,
   calculateTeamRankings,
+  canViewRoomCredentials,
   computeTeamMatchTotal,
   generateBracketMatches,
   hasPermission,
   isRegistrationClosed,
   removeStaffRosterMember,
   updateStaffRosterRole,
+  upsertMatchTeamScore,
   validateStaffRosterReplacement,
   validateTournamentInput,
 } from './src/utils/adminLogic';
@@ -103,21 +105,22 @@ import {
   resolveMatchFormat,
 } from './src/utils/matchWinnerLogic';
 import { TacticalRole, validatePlayerProfileInput } from './src/utils/profileLogic';
+import {
+  AdminCredentialStore,
+  ArenaXFileStore,
+  PersistedPlayerProfileRecord,
+} from './src/server/persistentStore';
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const SESSION_SECRET =
   process.env.ARENAX_SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
-interface AdminCredentialStore {
-  salt: string;
-  hash: string;
-}
-
+const persistentStore = new ArenaXFileStore();
 let claimedAdminCredential: AdminCredentialStore | null = null;
 
 function getEnvAdminPasscode(): string {
@@ -250,22 +253,22 @@ function requireAdminRole(requiredAction?: AdminAction) {
   };
 }
 
-// Unified in-memory server store synchronized across Admin Panel & Public Site
+// Unified persistent server store synchronized across Admin Panel & Public Site
 let tournaments: AdminTournament[] = structuredClone(SEED_TOURNAMENTS);
 let matches: MatchItem[] = structuredClone(SEED_MATCHES);
 let scoringRules = structuredClone(SEED_SCORING_RULES);
-const scoreAuditHistory: ScoreAuditEntry[] = structuredClone(SEED_SCORE_AUDITS);
-const leaderboardPublications = structuredClone(SEED_LEADERBOARD_PUBLICATIONS);
-const players: RegisteredPlayer[] = structuredClone(SEED_PLAYERS);
-const teams: TeamRecord[] = structuredClone(SEED_TEAMS);
-const transactions: PaymentTransaction[] = structuredClone(SEED_TRANSACTIONS);
-const reports: PlayerReport[] = structuredClone(SEED_REPORTS);
-const announcements: AnnouncementItem[] = structuredClone(SEED_ANNOUNCEMENTS);
+let scoreAuditHistory: ScoreAuditEntry[] = structuredClone(SEED_SCORE_AUDITS);
+let leaderboardPublications = structuredClone(SEED_LEADERBOARD_PUBLICATIONS);
+let players: RegisteredPlayer[] = structuredClone(SEED_PLAYERS);
+let teams: TeamRecord[] = structuredClone(SEED_TEAMS);
+let transactions: PaymentTransaction[] = structuredClone(SEED_TRANSACTIONS);
+let reports: PlayerReport[] = structuredClone(SEED_REPORTS);
+let announcements: AnnouncementItem[] = structuredClone(SEED_ANNOUNCEMENTS);
 let websiteSettings = structuredClone(SEED_WEBSITE_SETTINGS);
 let adminSettings = structuredClone(SEED_ADMIN_SETTINGS);
-const auditLogs: AuditLogEntry[] = structuredClone(SEED_AUDIT_LOGS);
+let auditLogs: AuditLogEntry[] = structuredClone(SEED_AUDIT_LOGS);
 
-const tickerBroadcasts: TickerBroadcastItem[] = [];
+let tickerBroadcasts: TickerBroadcastItem[] = [];
 const tickerSseClients = new Set<Response>();
 
 function getPublicTickerFeed(): TickerBroadcastItem[] {
@@ -308,6 +311,9 @@ function recordAudit(user: AdminSessionUser, action: string, target: string, det
     details,
     timestamp: new Date().toISOString(),
   });
+  if (auditLogs.length > 500) {
+    auditLogs.length = 500;
+  }
 }
 
 interface PendingOrder {
@@ -342,25 +348,7 @@ const pendingWalletTopups = new Map<string, PendingWalletTopup>();
 // Authoritative single-device-per-Google-account lock store
 const deviceBindings = new Map<string, DeviceBindingRecord>();
 const accountDevices = new Map<string, string>();
-const playerProfilesByUid = new Map<
-  string,
-  {
-    ign: string;
-    squadName: string;
-    uid: string;
-    region: string;
-    tacticalRole?: TacticalRole;
-    bio?: string;
-    updatedAt?: string;
-    googleUid: string;
-    email: string;
-    deviceId: string;
-    badge?: ProfileBadge | null;
-    badgeVerified?: boolean;
-    badgeVerifiedAt?: string;
-    badgeGrantedBy?: string;
-  }
->();
+const playerProfilesByUid = new Map<string, PersistedPlayerProfileRecord>();
 
 let gatewayConfig: GatewayConfig = {
   provider: 'Razorpay',
@@ -389,8 +377,95 @@ const VALID_METHODS = new Set<PaymentMethod>([
 
 // Manual UPI QR verification module (disabled by default until configured by eligible adult Super Admin)
 let manualMerchantConfig: ManualMerchantConfig = createDefaultManualMerchantConfig();
-const manualPayments: ManualPaymentSubmission[] = [];
-const manualVerificationLogs: ManualVerificationAuditEntry[] = [];
+let manualPayments: ManualPaymentSubmission[] = [];
+let manualVerificationLogs: ManualVerificationAuditEntry[] = [];
+
+function hydratePersistentState() {
+  const hydrated = persistentStore.load({
+    claimedAdminCredential,
+    tournaments,
+    matches,
+    scoringRules,
+    scoreAuditHistory,
+    leaderboardPublications,
+    players,
+    teams,
+    transactions,
+    reports,
+    announcements,
+    websiteSettings,
+    adminSettings,
+    auditLogs,
+    gatewayConfig,
+    manualMerchantConfig,
+    manualPayments,
+    manualVerificationLogs,
+    userWallets: Object.fromEntries(userWallets.entries()),
+    walletLedgers: Object.fromEntries(walletLedgers.entries()),
+    deviceBindings: Object.fromEntries(deviceBindings.entries()),
+    accountDevices: Object.fromEntries(accountDevices.entries()),
+    playerProfilesByUid: Object.fromEntries(playerProfilesByUid.entries()),
+    tickerBroadcasts,
+  });
+
+  claimedAdminCredential = hydrated.claimedAdminCredential;
+  tournaments = hydrated.tournaments;
+  matches = hydrated.matches;
+  scoringRules = hydrated.scoringRules;
+  scoreAuditHistory = hydrated.scoreAuditHistory;
+  leaderboardPublications = hydrated.leaderboardPublications;
+  players = hydrated.players;
+  teams = hydrated.teams;
+  transactions = hydrated.transactions;
+  reports = hydrated.reports;
+  announcements = hydrated.announcements;
+  websiteSettings = hydrated.websiteSettings;
+  adminSettings = hydrated.adminSettings;
+  auditLogs = hydrated.auditLogs;
+  gatewayConfig = hydrated.gatewayConfig;
+  manualMerchantConfig = hydrated.manualMerchantConfig;
+  manualPayments = hydrated.manualPayments;
+  manualVerificationLogs = hydrated.manualVerificationLogs;
+  tickerBroadcasts = hydrated.tickerBroadcasts;
+
+  userWallets.clear();
+  for (const [k, v] of Object.entries(hydrated.userWallets)) userWallets.set(k, v);
+  walletLedgers.clear();
+  for (const [k, v] of Object.entries(hydrated.walletLedgers)) walletLedgers.set(k, v);
+  deviceBindings.clear();
+  for (const [k, v] of Object.entries(hydrated.deviceBindings)) deviceBindings.set(k, v);
+  accountDevices.clear();
+  for (const [k, v] of Object.entries(hydrated.accountDevices)) accountDevices.set(k, v);
+  playerProfilesByUid.clear();
+  for (const [k, v] of Object.entries(hydrated.playerProfilesByUid)) playerProfilesByUid.set(k, v);
+
+  persistentStore.bindSnapshotProvider(() => ({
+    claimedAdminCredential,
+    tournaments,
+    matches,
+    scoringRules,
+    scoreAuditHistory,
+    leaderboardPublications,
+    players,
+    teams,
+    transactions,
+    reports,
+    announcements,
+    websiteSettings,
+    adminSettings,
+    auditLogs,
+    gatewayConfig,
+    manualMerchantConfig,
+    manualPayments,
+    manualVerificationLogs,
+    userWallets: Object.fromEntries(userWallets.entries()),
+    walletLedgers: Object.fromEntries(walletLedgers.entries()),
+    deviceBindings: Object.fromEntries(deviceBindings.entries()),
+    accountDevices: Object.fromEntries(accountDevices.entries()),
+    playerProfilesByUid: Object.fromEntries(playerProfilesByUid.entries()),
+    tickerBroadcasts,
+  }));
+}
 
 function recordManualAudit(entry: Omit<ManualVerificationAuditEntry, 'id' | 'timestamp'>) {
   manualVerificationLogs.unshift({
@@ -398,6 +473,9 @@ function recordManualAudit(entry: Omit<ManualVerificationAuditEntry, 'id' | 'tim
     ...entry,
     timestamp: new Date().toISOString(),
   });
+  if (manualVerificationLogs.length > 500) {
+    manualVerificationLogs.length = 500;
+  }
 }
 
 function syncPublishedTournamentRankings(tournamentId: string) {
@@ -511,6 +589,79 @@ function registerSquadInUnifiedStore(input: {
       createdAt: new Date().toISOString(),
     });
   }
+  persistentStore.scheduleSave();
+}
+
+function resolveRegistrationRoomAccess(input: {
+  tournamentId: string;
+  squadName: string;
+  verified?: boolean;
+}): {
+  roomId: string;
+  passcode: string;
+  roomUnlocked: boolean;
+  roomLockReason?: string;
+} {
+  const tournamentMatches = matches.filter((m) => m.tournamentId === input.tournamentId);
+  const assignedMatch =
+    tournamentMatches.find((m) =>
+      m.teamScores.some((ts) => ts.teamName.toLowerCase() === input.squadName.trim().toLowerCase())
+    ) ||
+    tournamentMatches.find((m) => m.status === 'live') ||
+    tournamentMatches.find((m) => m.status === 'upcoming') ||
+    tournamentMatches[0];
+
+  if (!assignedMatch) {
+    return {
+      roomId: '',
+      passcode: '',
+      roomUnlocked: false,
+      roomLockReason: 'Room credentials will unlock once admin creates and publishes the match lobby.',
+    };
+  }
+
+  const nowMs = Date.now();
+  const isParticipantVerified = input.verified !== false;
+  const unlocked = canViewRoomCredentials({
+    match: assignedMatch,
+    isParticipantVerified,
+    isStaffViewer: false,
+    nowMs,
+  });
+
+  if (unlocked) {
+    return {
+      roomId: assignedMatch.roomId,
+      passcode: assignedMatch.passcode,
+      roomUnlocked: true,
+    };
+  }
+
+  let roomLockReason = 'Room credentials locked.';
+  if (assignedMatch.status === 'cancelled') {
+    roomLockReason = 'This match has been cancelled.';
+  } else if (assignedMatch.status === 'postponed') {
+    roomLockReason = 'Match postponed by tournament admin.';
+  } else if (!isParticipantVerified) {
+    roomLockReason = 'Your registration must be approved/verified to view room details.';
+  } else if (!assignedMatch.roomReleased) {
+    roomLockReason = assignedMatch.roomReleaseScheduledAt
+      ? `Unlocks ${assignedMatch.roomReleaseScheduledAt}`
+      : 'Room credentials have not been published by admin yet.';
+  } else if (assignedMatch.roomReleaseAtIso && nowMs < Date.parse(assignedMatch.roomReleaseAtIso)) {
+    roomLockReason = `Scheduled release: ${new Date(assignedMatch.roomReleaseAtIso).toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    })} IST`;
+  }
+
+  return {
+    roomId: '',
+    passcode: '',
+    roomUnlocked: false,
+    roomLockReason,
+  };
 }
 
 function extractVerifiedGoogleIdentity(body: {
@@ -554,8 +705,22 @@ function extractVerifiedGoogleIdentity(body: {
 }
 
 async function startServer() {
+  hydratePersistentState();
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '4mb' }));
+
+  // Auto-persist any successful state-changing API mutation atomically
+  app.use('/api', (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+      res.on('finish', () => {
+        if (res.statusCode < 400) {
+          persistentStore.scheduleSave();
+        }
+      });
+    }
+    next();
+  });
 
   // ==========================================================
   // GOOGLE PLAYER AUTHENTICATION & 1-DEVICE-1-ACCOUNT LOCK
@@ -934,6 +1099,166 @@ async function startServer() {
     });
   });
 
+  app.get('/api/public/my-matches', (req, res) => {
+    const googleUid = String(req.query.googleUid || '').trim();
+    const deviceId = String(req.query.deviceId || '').trim();
+    const playerUid = String(req.query.uid || '').trim().toLowerCase();
+    const squad = String(req.query.squad || '').trim().toLowerCase();
+
+    if (googleUid && deviceId) {
+      const bound = deviceBindings.get(deviceId);
+      if (bound && bound.ownerUid !== googleUid) {
+        res.status(403).json({ error: 'Device binding mismatch.' });
+        return;
+      }
+    }
+
+    const matchingTxs = transactions.filter(
+      (tx) =>
+        tx.status === 'success' &&
+        ((googleUid && tx.ownerUid === googleUid) ||
+          (playerUid && tx.playerUid.toLowerCase() === playerUid) ||
+          (squad && tx.squadName.toLowerCase() === squad))
+    );
+
+    const matchingPlayers = players.filter(
+      (p) =>
+        (googleUid && p.googleUid === googleUid) ||
+        (playerUid && p.gameUid.toLowerCase() === playerUid) ||
+        (squad && p.teamName.toLowerCase() === squad)
+    );
+
+    const registeredTournamentMap = new Map<
+      string,
+      {
+        tournamentId: string;
+        squadName: string;
+        captainIgn: string;
+        joinedAt: string;
+        verified: boolean;
+      }
+    >();
+
+    for (const tx of matchingTxs) {
+      const linkedPlayer = matchingPlayers.find((p) => p.tournamentId === tx.tournamentId);
+      const isRejectedOrBanned =
+        linkedPlayer &&
+        (linkedPlayer.verificationStatus === 'rejected' ||
+          linkedPlayer.verificationStatus === 'disqualified' ||
+          linkedPlayer.verificationStatus === 'suspended' ||
+          linkedPlayer.verificationStatus === 'banned');
+      registeredTournamentMap.set(tx.tournamentId, {
+        tournamentId: tx.tournamentId,
+        squadName: tx.squadName,
+        captainIgn: tx.captainIgn,
+        joinedAt: tx.createdAt,
+        verified: !isRejectedOrBanned && (linkedPlayer ? linkedPlayer.registrationApproved : true),
+      });
+    }
+
+    for (const pl of matchingPlayers) {
+      if (pl.tournamentId === 'account') continue;
+      const isRejectedOrBanned =
+        pl.verificationStatus === 'rejected' ||
+        pl.verificationStatus === 'disqualified' ||
+        pl.verificationStatus === 'suspended' ||
+        pl.verificationStatus === 'banned';
+      if (!registeredTournamentMap.has(pl.tournamentId)) {
+        registeredTournamentMap.set(pl.tournamentId, {
+          tournamentId: pl.tournamentId,
+          squadName: pl.teamName,
+          captainIgn: pl.ign,
+          joinedAt: pl.joinedAt,
+          verified: !isRejectedOrBanned && pl.registrationApproved,
+        });
+      }
+    }
+
+    const nowMs = Date.now();
+    const myMatches = Array.from(registeredTournamentMap.values()).map((reg) => {
+      const tournament = tournaments.find((t) => t.id === reg.tournamentId);
+      const tournamentMatches = matches.filter((m) => m.tournamentId === reg.tournamentId);
+      const assignedMatch =
+        tournamentMatches.find((m) =>
+          m.teamScores.some((ts) => ts.teamName.toLowerCase() === reg.squadName.toLowerCase())
+        ) ||
+        tournamentMatches.find((m) => m.status === 'live') ||
+        tournamentMatches.find((m) => m.status === 'upcoming') ||
+        tournamentMatches[0];
+
+      if (!assignedMatch) {
+        return {
+          tournamentId: reg.tournamentId,
+          title: tournament?.title || reg.tournamentId,
+          gameLabel: tournament?.gameLabel || 'FREE FIRE MAX',
+          scheduleLabel: tournament?.scheduleLabel || tournament?.matchDateTimeIst || 'Scheduled',
+          squadName: reg.squadName,
+          captainIgn: reg.captainIgn,
+          roomId: '',
+          passcode: '',
+          roomUnlocked: false,
+          roomLockReason: reg.verified
+            ? 'Match lobby has not been created by admin yet.'
+            : 'Registration awaiting verification by admin.',
+          checkedIn: reg.verified,
+          joinedAt: reg.joinedAt,
+        };
+      }
+
+      const unlocked = canViewRoomCredentials({
+        match: assignedMatch,
+        isParticipantVerified: reg.verified,
+        isStaffViewer: false,
+        nowMs,
+      });
+
+      let lockReason = '';
+      if (!unlocked) {
+        if (assignedMatch.status === 'cancelled') {
+          lockReason = 'This match has been cancelled.';
+        } else if (assignedMatch.status === 'postponed') {
+          lockReason = 'Match postponed by tournament admin.';
+        } else if (!reg.verified) {
+          lockReason = 'Your registration must be approved/verified to view room details.';
+        } else if (!assignedMatch.roomReleased) {
+          lockReason = assignedMatch.roomReleaseScheduledAt
+            ? `Unlocks ${assignedMatch.roomReleaseScheduledAt}`
+            : 'Room credentials have not been published yet.';
+        } else if (assignedMatch.roomReleaseAtIso && nowMs < Date.parse(assignedMatch.roomReleaseAtIso)) {
+          lockReason = `Scheduled release: ${new Date(assignedMatch.roomReleaseAtIso).toLocaleString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })} IST`;
+        } else {
+          lockReason = 'Room credentials locked.';
+        }
+      }
+
+      return {
+        tournamentId: reg.tournamentId,
+        matchId: assignedMatch.id,
+        title: tournament?.title || assignedMatch.tournamentTitle,
+        gameLabel: tournament?.gameLabel || 'FREE FIRE MAX',
+        scheduleLabel: assignedMatch.matchDateTimeIst || tournament?.scheduleLabel || 'Scheduled',
+        roundName: assignedMatch.roundName,
+        matchStatus: assignedMatch.status,
+        squadName: reg.squadName,
+        captainIgn: reg.captainIgn,
+        roomId: unlocked ? assignedMatch.roomId : '',
+        passcode: unlocked ? assignedMatch.passcode : '',
+        roomUnlocked: unlocked,
+        roomLockReason: unlocked ? undefined : lockReason,
+        roomReleaseScheduledAt: assignedMatch.roomReleaseScheduledAt,
+        roomReleaseAtIso: assignedMatch.roomReleaseAtIso,
+        checkedIn: reg.verified,
+        joinedAt: reg.joinedAt,
+      };
+    });
+
+    res.json({ matches: myMatches });
+  });
+
   app.get('/api/public/hall-of-fame', (_req, res) => {
     const entries = buildHallOfFameEntries({
       tournaments,
@@ -1116,11 +1441,16 @@ async function startServer() {
         deviceId: deviceId || undefined,
       });
 
+      const roomAccess = resolveRegistrationRoomAccess({
+        tournamentId,
+        squadName,
+        verified: true,
+      });
+
       res.json({
         freeEntryConfirmed: true,
         transaction: freeTx,
-        roomId: `AX-${Math.floor(100000 + Math.random() * 899999)}`,
-        passcode: `${Math.floor(1000 + Math.random() * 8999)}`,
+        ...roomAccess,
       });
       return;
     }
@@ -1256,12 +1586,20 @@ async function startServer() {
       });
     }
 
+    const roomAccess =
+      outcome === 'success'
+        ? resolveRegistrationRoomAccess({
+            tournamentId: order.tournamentId,
+            squadName: order.squadName,
+            verified: true,
+          })
+        : { roomId: '', passcode: '', roomUnlocked: false };
+
     res.json({
       verified: outcome === 'success',
       transaction: tx,
       registrationConfirmed: outcome === 'success',
-      roomId: outcome === 'success' ? `AX-${Math.floor(100000 + Math.random() * 899999)}` : undefined,
-      passcode: outcome === 'success' ? `${Math.floor(1000 + Math.random() * 8999)}` : undefined,
+      ...roomAccess,
     });
   });
 
@@ -1273,7 +1611,15 @@ async function startServer() {
       return;
     }
     if (tx.status !== 'pending') {
-      res.json({ transaction: tx, registrationConfirmed: tx.status === 'success' });
+      const roomAccess =
+        tx.status === 'success'
+          ? resolveRegistrationRoomAccess({
+              tournamentId: tx.tournamentId,
+              squadName: tx.squadName,
+              verified: true,
+            })
+          : { roomId: '', passcode: '', roomUnlocked: false };
+      res.json({ transaction: tx, registrationConfirmed: tx.status === 'success', ...roomAccess });
       return;
     }
 
@@ -1292,11 +1638,16 @@ async function startServer() {
       });
     }
 
+    const roomAccess = resolveRegistrationRoomAccess({
+      tournamentId: tx.tournamentId,
+      squadName: tx.squadName,
+      verified: true,
+    });
+
     res.json({
       transaction: tx,
       registrationConfirmed: true,
-      roomId: `AX-${Math.floor(100000 + Math.random() * 899999)}`,
-      passcode: `${Math.floor(1000 + Math.random() * 8999)}`,
+      ...roomAccess,
     });
   });
 
@@ -1954,14 +2305,19 @@ async function startServer() {
       deviceId,
     });
 
+    const roomAccess = resolveRegistrationRoomAccess({
+      tournamentId,
+      squadName,
+      verified: true,
+    });
+
     res.json({
       verified: true,
       registrationConfirmed: true,
       transaction: tx,
       wallet,
       ledger: walletLedgers.get(googleUid) || [],
-      roomId: `AX-${Math.floor(100000 + Math.random() * 899999)}`,
-      passcode: `${Math.floor(1000 + Math.random() * 8999)}`,
+      ...roomAccess,
     });
   });
 
@@ -2191,7 +2547,12 @@ async function startServer() {
         totalTournaments: tournaments.length,
         activeTournaments: tournaments.filter((t) => t.status === 'live').length,
         upcomingTournaments: tournaments.filter((t) => t.status === 'upcoming').length,
+        upcomingMatches: matches.filter((m) => m.status === 'upcoming').length,
+        completedTournaments: tournaments.filter((t) => t.status === 'completed').length,
         completedMatches: matches.filter((m) => m.status === 'completed').length,
+        pendingApprovals:
+          players.filter((p) => p.verificationStatus === 'pending' || !p.registrationApproved).length +
+          manualPayments.filter((m) => m.status === 'pending').length,
         totalRegistrations,
         totalRevenueInr: canViewFinancials ? totalRevenueInr : 0,
         pendingPayments: canViewFinancials ? pendingTxs.length : 0,
@@ -2264,6 +2625,9 @@ async function startServer() {
       const created: AdminTournament = {
         id,
         title: String(body.title).trim(),
+        description: String(
+          body.description || `${String(body.title).trim()} — Official Free Fire MAX ArenaX bracket.`
+        ).trim(),
         gameId,
         gameLabel: `FREE FIRE MAX · ${format.toUpperCase()}`,
         format,
@@ -2552,6 +2916,7 @@ async function startServer() {
         roomReleaseScheduledAt: String(
           body.roomReleaseScheduledAt || '15 mins prior to lobby lock (IST)'
         ).trim(),
+        roomReleaseAtIso: body.roomReleaseAtIso ? String(body.roomReleaseAtIso).trim() : undefined,
         roomReleased: Boolean(body.roomReleased),
         verifiedParticipantsOnly: body.verifiedParticipantsOnly !== false,
         teamScores: Array.isArray(body.teamScores) ? body.teamScores : [],
@@ -2921,6 +3286,87 @@ async function startServer() {
     }
   );
 
+  app.post(
+    '/api/admin/leaderboards/score-entry',
+    requireAdminRole('manage_leaderboards'),
+    (req: AuthedRequest, res) => {
+      const body = req.body as {
+        matchId?: string;
+        teamId?: string;
+        teamName?: string;
+        kills?: number;
+        placementRank?: number;
+        penaltyPts?: number;
+        scoreAuditReason?: string;
+      };
+      const idx = matches.findIndex((m) => m.id === String(body.matchId || '').trim());
+      if (idx === -1) {
+        res.status(404).json({ error: 'Selected match not found.' });
+        return;
+      }
+      const cleanTeamName = String(body.teamName || '').trim();
+      if (!cleanTeamName) {
+        res.status(400).json({ error: 'Team or player name is required for score entry.' });
+        return;
+      }
+
+      const existingMatch = matches[idx];
+      const prevRow = existingMatch.teamScores.find(
+        (r) =>
+          (body.teamId && r.teamId === body.teamId) ||
+          r.teamName.trim().toLowerCase() === cleanTeamName.toLowerCase()
+      );
+      const nextScores = upsertMatchTeamScore(
+        existingMatch.teamScores,
+        {
+          teamId: body.teamId,
+          teamName: cleanTeamName,
+          kills: Number(body.kills ?? 0),
+          placementRank: Number(body.placementRank ?? 1),
+          penaltyPts: Number(body.penaltyPts ?? 0),
+        },
+        scoringRules
+      );
+
+      const updatedRow = nextScores.find(
+        (r) => r.teamName.trim().toLowerCase() === cleanTeamName.toLowerCase()
+      );
+      if (updatedRow && prevRow?.totalPts !== updatedRow.totalPts) {
+        scoreAuditHistory.unshift({
+          id: `sa-${crypto.randomBytes(3).toString('hex')}`,
+          tournamentId: existingMatch.tournamentId,
+          tournamentTitle: existingMatch.tournamentTitle,
+          matchId: existingMatch.id,
+          teamName: updatedRow.teamName,
+          previousTotal: prevRow?.totalPts ?? 0,
+          newTotal: updatedRow.totalPts,
+          reason: String(body.scoreAuditReason || 'Result score entry submitted').trim(),
+          actorName: req.adminUser!.name,
+          actorRole: req.adminUser!.role,
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      const updatedMatch: MatchItem = {
+        ...existingMatch,
+        teamScores: nextScores,
+        updatedAt: new Date().toISOString(),
+      };
+      matches[idx] = updatedMatch;
+
+      recordAudit(
+        req.adminUser!,
+        'ENTER_MATCH_SCORE',
+        `${updatedMatch.tournamentTitle} · ${cleanTeamName}`,
+        `Kills: ${updatedRow?.kills ?? 0} · Rank #${updatedRow?.placementRank ?? 1} · Total: ${updatedRow?.totalPts ?? 0} pts`
+      );
+      res.json({
+        match: updatedMatch,
+        rankings: syncPublishedTournamentRankings(updatedMatch.tournamentId),
+      });
+    }
+  );
+
   // ==========================================================
   // PLAYERS, TEAMS & REPORTS MODERATION
   // ==========================================================
@@ -2935,10 +3381,12 @@ async function startServer() {
       }
       const body = req.body as Partial<RegisteredPlayer>;
       if (
-        (body.verificationStatus === 'suspended' || body.verificationStatus === 'banned') &&
+        (body.verificationStatus === 'suspended' ||
+          body.verificationStatus === 'banned' ||
+          body.verificationStatus === 'disqualified') &&
         !hasPermission(req.adminUser!.role, 'ban_player')
       ) {
-        res.status(403).json({ error: 'Role lacks permission to suspend or ban players.' });
+        res.status(403).json({ error: 'Role lacks permission to disqualify, suspend, or ban players.' });
         return;
       }
       if (body.verificationStatus) player.verificationStatus = body.verificationStatus;
@@ -2948,6 +3396,25 @@ async function startServer() {
       if (typeof body.banReason === 'string') {
         player.banReason = body.banReason.trim();
       }
+
+      // Sync linked team registration status when moderating participant
+      const linkedTeam = teams.find(
+        (t) => t.id === player.teamId || (t.name === player.teamName && t.tournamentId === player.tournamentId)
+      );
+      if (linkedTeam) {
+        if (player.registrationApproved && player.verificationStatus === 'verified') {
+          linkedTeam.status = 'approved';
+        } else if (player.verificationStatus === 'rejected') {
+          linkedTeam.status = 'rejected';
+        } else if (
+          player.verificationStatus === 'disqualified' ||
+          player.verificationStatus === 'suspended' ||
+          player.verificationStatus === 'banned'
+        ) {
+          linkedTeam.status = 'suspended';
+        }
+      }
+
       recordAudit(
         req.adminUser!,
         'MODERATE_PLAYER',
@@ -3466,23 +3933,29 @@ async function startServer() {
           `${sub.squadName} · ₹${sub.submittedAmountInr} · ${sub.tournamentTitle}`
         );
 
-        const issuedRoomId = `AX-${Math.floor(100000 + Math.random() * 899999)}`;
-        pushTickerBroadcast(
-          buildLobbyCodeBroadcast({
-            matchId: sub.id,
-            roomId: issuedRoomId,
-            tournamentId: tournament.id,
-            tournamentTitle: tournament.title,
-            roundName: `${sub.squadName} Verified`,
-          })
-        );
+        const roomAccess = resolveRegistrationRoomAccess({
+          tournamentId: tournament.id,
+          squadName: sub.squadName,
+          verified: true,
+        });
+
+        if (roomAccess.roomUnlocked && roomAccess.roomId) {
+          pushTickerBroadcast(
+            buildLobbyCodeBroadcast({
+              matchId: sub.id,
+              roomId: roomAccess.roomId,
+              tournamentId: tournament.id,
+              tournamentTitle: tournament.title,
+              roundName: `${sub.squadName} Verified`,
+            })
+          );
+        }
 
         res.json({
           submission: sub,
           transaction: linkedTx || null,
           registrationConfirmed: true,
-          roomId: issuedRoomId,
-          passcode: `${Math.floor(1000 + Math.random() * 8999)}`,
+          ...roomAccess,
         });
         return;
       }
@@ -3641,18 +4114,27 @@ async function startServer() {
         res.status(400).json({ error: 'Announcement title and message are required.' });
         return;
       }
+      const audience =
+        body.audience === 'tournament_participants' && body.tournamentId
+          ? 'tournament_participants'
+          : 'all';
+      const targetTournament = body.tournamentId
+        ? tournaments.find((t) => t.id === body.tournamentId)
+        : undefined;
       const created: AnnouncementItem = {
         id: `notif-${crypto.randomBytes(3).toString('hex')}`,
         title,
         message,
         category: body.category || 'announcement',
-        tournamentId: body.tournamentId,
+        audience,
+        tournamentId: audience === 'tournament_participants' ? body.tournamentId : body.tournamentId || undefined,
+        tournamentTitle: targetTournament?.title || body.tournamentTitle,
         published: body.published !== false,
         sentAt: new Date().toISOString(),
         authorName: req.adminUser!.name,
       };
       announcements.unshift(created);
-      if (created.published) {
+      if (created.published && audience === 'all') {
         pushTickerBroadcast({
           id: `tick-ann-${created.id}`,
           type: 'announcement',
@@ -3668,7 +4150,7 @@ async function startServer() {
         req.adminUser!,
         'SEND_NOTIFICATION',
         created.title,
-        `Category: ${created.category}`
+        `Category: ${created.category} · Audience: ${audience}${targetTournament ? ` (${targetTournament.title})` : ''}`
       );
       res.status(201).json({ announcement: created });
     }
@@ -3852,6 +4334,11 @@ async function startServer() {
     res.json({ url: value });
   });
 
+  // Return JSON 404 for unknown API paths instead of SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
   // Vite dev middleware or static production build (SPA handles /, /admin, /admin/*)
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -3862,15 +4349,31 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        maxAge: '1d',
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ArenaX full-stack server running on http://localhost:${PORT}`);
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`ArenaX full-stack server running on http://0.0.0.0:${PORT}`);
   });
+
+  const handleShutdown = () => {
+    persistentStore.flushNow();
+    server.close(() => process.exit(0));
+  };
+  process.once('SIGINT', handleShutdown);
+  process.once('SIGTERM', handleShutdown);
 }
 
 startServer();

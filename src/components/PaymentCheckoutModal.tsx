@@ -60,6 +60,8 @@ interface PaymentCheckoutModalProps {
     uid: string;
     roomId: string;
     passcode: string;
+    roomUnlocked?: boolean;
+    roomLockReason?: string;
     transaction: PaymentTransaction;
   }) => void;
   onTransactionRecorded: (tx: PaymentTransaction) => void;
@@ -262,8 +264,10 @@ export function PaymentCheckoutModal({
           squadName: squadName.trim(),
           captainIgn: captainIgn.trim(),
           uid: uid.trim(),
-          roomId: data.roomId,
-          passcode: data.passcode,
+          roomId: data.roomId || '',
+          passcode: data.passcode || '',
+          roomUnlocked: Boolean(data.roomUnlocked),
+          roomLockReason: data.roomLockReason,
           transaction: data.transaction,
         });
       } else {
@@ -337,14 +341,16 @@ export function PaymentCheckoutModal({
       setStep('result');
       onTransactionRecorded(data.transaction);
 
-      if (data.registrationConfirmed && data.roomId && data.passcode) {
+      if (data.registrationConfirmed) {
         onRegistrationComplete({
           tournament,
           squadName: squadName.trim(),
           captainIgn: captainIgn.trim(),
           uid: uid.trim(),
-          roomId: data.roomId,
-          passcode: data.passcode,
+          roomId: data.roomId || '',
+          passcode: data.passcode || '',
+          roomUnlocked: Boolean(data.roomUnlocked),
+          roomLockReason: data.roomLockReason,
           transaction: data.transaction,
         });
       }
@@ -385,14 +391,16 @@ export function PaymentCheckoutModal({
       setStep('result');
       onTransactionRecorded(data.transaction);
 
-      if (data.registrationConfirmed && data.roomId && data.passcode) {
+      if (data.registrationConfirmed) {
         onRegistrationComplete({
           tournament,
           squadName: squadName.trim(),
           captainIgn: captainIgn.trim(),
           uid: uid.trim(),
-          roomId: data.roomId,
-          passcode: data.passcode,
+          roomId: data.roomId || '',
+          passcode: data.passcode || '',
+          roomUnlocked: Boolean(data.roomUnlocked),
+          roomLockReason: data.roomLockReason,
           transaction: data.transaction,
         });
       }
@@ -416,14 +424,16 @@ export function PaymentCheckoutModal({
         setResultTx(data.transaction);
         setStep('result');
         onTransactionRecorded(data.transaction);
-        if (data.registrationConfirmed && data.roomId && data.passcode) {
+        if (data.registrationConfirmed) {
           onRegistrationComplete({
             tournament,
             squadName: squadName.trim(),
             captainIgn: captainIgn.trim(),
             uid: uid.trim(),
-            roomId: data.roomId,
-            passcode: data.passcode,
+            roomId: data.roomId || '',
+            passcode: data.passcode || '',
+            roomUnlocked: Boolean(data.roomUnlocked),
+            roomLockReason: data.roomLockReason,
             transaction: data.transaction,
           });
         }

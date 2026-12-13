@@ -1,237 +1,187 @@
 import {
   Activity,
+  Award,
   Bell,
+  CalendarClock,
   CheckCircle2,
-  CreditCard,
-  Radio,
-  ShieldAlert,
+  ClipboardCheck,
+  Plus,
+  Swords,
   Trophy,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
 import { hasPermission } from '../../utils/adminLogic';
 import { AdminDashboardSnapshot, AdminSection } from '../../utils/adminTypes';
-import { formatInr } from '../../utils/paymentLogic';
 
 interface AdminOverviewSectionProps {
   snapshot: AdminDashboardSnapshot;
   onNavigateSection: (section: AdminSection) => void;
+  onQuickAction: (action: 'create_tournament' | 'announce_match' | 'publish_results') => void;
 }
 
 export function AdminOverviewSection({
   snapshot,
   onNavigateSection,
+  onQuickAction,
 }: AdminOverviewSectionProps) {
-  const [hoveredDayIdx, setHoveredDayIdx] = useState<number>(
-    snapshot.analytics.dailySeries.length - 1
-  );
-  const { kpis, analytics, auditLogs, announcements, user } = snapshot;
-  const canViewFinance = hasPermission(user.role, 'manage_payments');
+  const { kpis, auditLogs, announcements, user } = snapshot;
+  const canCreateTournament = hasPermission(user.role, 'manage_tournaments');
+  const canAnnounce = hasPermission(user.role, 'manage_announcements');
+  const canPublishResults = hasPermission(user.role, 'manage_leaderboards');
 
-  const maxRegs = Math.max(1, ...analytics.dailySeries.map((d) => d.registrations));
-  const maxGameRegs = Math.max(1, ...analytics.gameBreakdown.map((g) => g.registrations));
-  const activePoint = analytics.dailySeries[hoveredDayIdx] || analytics.dailySeries[0];
+  const kpiCards = [
+    {
+      label: 'Total Registered Players',
+      value: kpis.totalPlayers.toLocaleString('en-IN'),
+      hint: `${kpis.totalRegistrations} active registrations`,
+      icon: Users,
+      accent: 'text-tertiary',
+      border: 'border-tertiary/30',
+      onClick: () => onNavigateSection('players_teams'),
+    },
+    {
+      label: 'Active Tournaments',
+      value: String(kpis.activeTournaments),
+      hint: `${kpis.upcomingTournaments} upcoming · ${kpis.totalTournaments} total`,
+      icon: Trophy,
+      accent: 'text-volt',
+      border: 'border-volt/35',
+      onClick: () => onNavigateSection('tournaments'),
+    },
+    {
+      label: 'Upcoming Matches',
+      value: String(kpis.upcomingMatches),
+      hint: `${kpis.completedMatches} completed matches`,
+      icon: CalendarClock,
+      accent: 'text-tertiary',
+      border: 'border-white/10',
+      onClick: () => onNavigateSection('matches'),
+    },
+    {
+      label: 'Completed Tournaments',
+      value: String(kpis.completedTournaments),
+      hint: 'Published winners & Hall of Fame',
+      icon: CheckCircle2,
+      accent: 'text-success',
+      border: 'border-white/10',
+      onClick: () => onNavigateSection('leaderboards'),
+    },
+    {
+      label: 'Pending Approvals',
+      value: String(kpis.pendingApprovals),
+      hint: `${kpis.pendingPayments} payment checks · ${kpis.openReports} reports`,
+      icon: ClipboardCheck,
+      accent: kpis.pendingApprovals > 0 ? 'text-warning' : 'text-slate-300',
+      border: kpis.pendingApprovals > 0 ? 'border-warning/40' : 'border-white/10',
+      onClick: () => onNavigateSection('players_teams'),
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Quick-Action Strip */}
+      <section className="p-4 sm:p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span className="font-mono text-[11px] uppercase tracking-wider text-tertiary">
+            QUICK ACTIONS
+          </span>
+          <h2 className="font-headline text-lg text-white">
+            Manage Free Fire MAX Operations
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {canCreateTournament && (
+            <button
+              type="button"
+              onClick={() => onQuickAction('create_tournament')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-volt text-on-volt font-semibold text-sm hover:brightness-105 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Create Tournament
+            </button>
+          )}
+          {canAnnounce && (
+            <button
+              type="button"
+              onClick={() => onQuickAction('announce_match')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#1C212E] border border-tertiary/50 text-tertiary hover:bg-tertiary/10 font-semibold text-sm cursor-pointer"
+            >
+              <Swords className="w-4 h-4" aria-hidden="true" />
+              Announce Match
+            </button>
+          )}
+          {canPublishResults && (
+            <button
+              type="button"
+              onClick={() => onQuickAction('publish_results')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#1C212E] border border-white/20 text-white hover:border-volt font-semibold text-sm cursor-pointer"
+            >
+              <Award className="w-4 h-4 text-volt" aria-hidden="true" />
+              Publish Results
+            </button>
+          )}
+        </div>
+      </section>
+
       {/* Primary KPI Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-md bg-surface-container border border-tertiary/50 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="font-label text-label-md text-outline">REGISTERED PLAYERS</span>
-            <Users className="w-4 h-4 text-tertiary" aria-hidden="true" />
-          </div>
-          <span className="font-headline text-headline-md text-on-surface tabular-nums">
-            {kpis.totalPlayers.toLocaleString('en-IN')}
-          </span>
-          <span className="font-mono text-mono-sm text-success">
-            +{kpis.totalRegistrations} active bracket slots
-          </span>
-        </div>
-
-        <div className="p-4 rounded-md bg-surface-container border border-primary-container/60 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="font-label text-label-md text-outline">TOURNAMENTS</span>
-            <Trophy className="w-4 h-4 text-volt" aria-hidden="true" />
-          </div>
-          <span className="font-headline text-headline-md text-volt tabular-nums">
-            {kpis.totalTournaments}
-          </span>
-          <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-            {kpis.activeTournaments} Live · {kpis.upcomingTournaments} Upcoming
-          </span>
-        </div>
-
-        <div className="p-4 rounded-md bg-surface-container border border-success/50 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="font-label text-label-md text-outline">COMPLETED MATCHES</span>
-            <CheckCircle2 className="w-4 h-4 text-success" aria-hidden="true" />
-          </div>
-          <span className="font-headline text-headline-md text-success tabular-nums">
-            {kpis.completedMatches}
-          </span>
-          <span className="font-mono text-mono-sm text-on-surface-variant">
-            Verified results &amp; audit logs
-          </span>
-        </div>
-
-        <div className="p-4 rounded-md bg-surface-container border border-magenta/50 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="font-label text-label-md text-outline">
-              {canViewFinance ? 'VERIFIED REVENUE (INR)' : 'OPEN REPORTS'}
-            </span>
-            {canViewFinance ? (
-              <CreditCard className="w-4 h-4 text-magenta" aria-hidden="true" />
-            ) : (
-              <ShieldAlert className="w-4 h-4 text-warning" aria-hidden="true" />
-            )}
-          </div>
-          <span className="font-headline text-headline-md text-magenta tabular-nums">
-            {canViewFinance ? formatInr(kpis.totalRevenueInr) : kpis.openReports}
-          </span>
-          <span className="font-mono text-mono-sm text-warning tabular-nums">
-            {canViewFinance
-              ? `${kpis.pendingPayments} pending · ${kpis.openReports} open reports`
-              : 'Moderation queue'}
-          </span>
-        </div>
-      </div>
-
-      {/* Interactive Analytics Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Interactive Bar/Trend Chart */}
-        <section className="lg:col-span-7 p-4 sm:p-5 rounded-md bg-surface-container border border-outline-variant/50 flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="font-label text-label-md text-tertiary">
-                REGISTRATION &amp; REVENUE ANALYTICS
-              </span>
-              <h2 className="font-headline text-title-lg text-on-surface">
-                6-Day Bracket Velocity
-              </h2>
-            </div>
-            {activePoint && (
-              <div className="px-3 py-1.5 rounded bg-surface-container-lowest border border-tertiary/50 flex items-center gap-3">
-                <span className="font-mono text-mono-sm text-outline">{activePoint.label}</span>
-                <span className="font-mono text-mono-sm text-volt tabular-nums">
-                  {activePoint.registrations} slots
-                </span>
-                {canViewFinance && (
-                  <span className="font-mono text-mono-sm text-tertiary tabular-nums">
-                    {formatInr(activePoint.revenueInr)}
-                  </span>
-                )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <button
+              key={card.label}
+              type="button"
+              onClick={card.onClick}
+              className={`text-left p-4 rounded-lg bg-[#141720] border ${card.border} hover:border-volt/60 transition-colors flex flex-col gap-2 cursor-pointer`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-400">{card.label}</span>
+                <Icon className={`w-4 h-4 shrink-0 ${card.accent}`} aria-hidden="true" />
               </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-6 gap-2 sm:gap-3 items-end h-48 pt-4 border-b border-outline-variant/40 pb-2">
-            {analytics.dailySeries.map((day, idx) => {
-              const heightPct =
-                day.registrations === 0
-                  ? 4
-                  : Math.max(14, Math.round((day.registrations / maxRegs) * 100));
-              const isSelected = hoveredDayIdx === idx;
-              return (
-                <button
-                  key={day.label}
-                  type="button"
-                  onMouseEnter={() => setHoveredDayIdx(idx)}
-                  onFocus={() => setHoveredDayIdx(idx)}
-                  onClick={() => setHoveredDayIdx(idx)}
-                  aria-label={`${day.label}: ${day.registrations} registrations`}
-                  className="h-full flex flex-col items-center justify-end gap-1.5 group cursor-pointer"
-                >
-                  <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                    {day.registrations}
-                  </span>
-                  <div
-                    className={`w-full max-w-[44px] rounded-t transition-all duration-200 border ${
-                      isSelected
-                        ? 'bg-volt border-on-volt shadow-[0_0_12px_rgba(212,255,63,0.35)]'
-                        : 'bg-primary-container/80 border-tertiary/60 group-hover:bg-tertiary/80'
-                    }`}
-                    style={{ height: `${heightPct}%` }}
-                  />
-                  <span className="font-mono text-[11px] text-outline">{day.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Arena Breakdown Chart */}
-        <section className="lg:col-span-5 p-4 sm:p-5 rounded-md bg-surface-container border border-outline-variant/50 flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="font-label text-label-md text-magenta">ARENA BREAKDOWN</span>
-              <h2 className="font-headline text-title-lg text-on-surface">
-                Registrations by Game
-              </h2>
-            </div>
-            <Radio className="w-4 h-4 text-magenta" aria-hidden="true" />
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {analytics.gameBreakdown.map((item) => {
-              const pct =
-                item.registrations === 0
-                  ? 0
-                  : Math.max(8, Math.round((item.registrations / maxGameRegs) * 100));
-              return (
-                <div key={item.game} className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-label text-label-md text-on-surface">{item.game}</span>
-                    <span className="font-mono text-mono-sm text-tertiary tabular-nums">
-                      {item.registrations} slots · {item.tournaments} events
-                    </span>
-                  </div>
-                  <div className="h-2.5 rounded-full bg-surface-container-lowest overflow-hidden border border-outline-variant/40">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-primary-container via-magenta to-tertiary"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+              <span className={`font-headline text-2xl font-bold tabular-nums ${card.accent}`}>
+                {card.value}
+              </span>
+              <span className="font-mono text-[11px] text-slate-400 truncate">{card.hint}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Recent Audit Activity + Announcements */}
+      {/* Recent Activities + Broadcast Notifications */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className="p-4 sm:p-5 rounded-md bg-surface-container border border-outline-variant/50 flex flex-col gap-3">
+        <section className="p-4 sm:p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-tertiary" aria-hidden="true" />
-              <h2 className="font-headline text-title-md text-on-surface">Recent Staff Actions</h2>
+              <h2 className="font-headline text-base text-white">Recent Activities</h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigateSection('audit_logs')}
-              className="font-label text-label-md text-tertiary hover:underline cursor-pointer"
+              className="text-xs font-medium text-tertiary hover:underline cursor-pointer"
             >
-              View All
+              View Audit Logs
             </button>
           </div>
-          <div className="flex flex-col divide-y divide-outline-variant/30">
+          <div className="flex flex-col divide-y divide-white/10">
             {auditLogs.length === 0 ? (
-              <p className="py-6 text-center font-body text-body-md text-outline">
-                No staff actions recorded yet.
+              <p className="py-8 text-center text-sm text-slate-400">
+                No recent administrative activities yet.
               </p>
             ) : (
-              auditLogs.slice(0, 5).map((log) => (
+              auditLogs.slice(0, 6).map((log) => (
                 <div key={log.id} className="py-2.5 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-label text-label-md text-on-surface truncate">
-                      {log.action} · <span className="text-tertiary">{log.target}</span>
+                    <p className="text-sm font-medium text-white truncate">
+                      {log.action.replace(/_/g, ' ')} ·{' '}
+                      <span className="text-tertiary">{log.target}</span>
                     </p>
-                    <p className="font-body text-body-md text-on-surface-variant truncate">
+                    <p className="text-xs text-slate-400 truncate">
                       {log.actorName} — {log.details}
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] text-outline shrink-0 tabular-nums">
+                  <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">
                     {new Date(log.timestamp).toLocaleTimeString('en-IN', {
                       hour: '2-digit',
                       minute: '2-digit',
@@ -243,35 +193,33 @@ export function AdminOverviewSection({
           </div>
         </section>
 
-        <section className="p-4 sm:p-5 rounded-md bg-surface-container border border-outline-variant/50 flex flex-col gap-3">
+        <section className="p-4 sm:p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-volt" aria-hidden="true" />
-              <h2 className="font-headline text-title-md text-on-surface">
-                Active Broadcast Notifications
-              </h2>
+              <h2 className="font-headline text-base text-white">Recent Notifications</h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigateSection('announcements')}
-              className="font-label text-label-md text-volt hover:underline cursor-pointer"
+              className="text-xs font-medium text-volt hover:underline cursor-pointer"
             >
-              Send Alert
+              Send Notification
             </button>
           </div>
-          <div className="flex flex-col divide-y divide-outline-variant/30">
+          <div className="flex flex-col divide-y divide-white/10">
             {announcements.length === 0 ? (
-              <p className="py-6 text-center font-body text-body-md text-outline">
-                No active broadcast notifications yet.
+              <p className="py-8 text-center text-sm text-slate-400">
+                No player announcements sent yet.
               </p>
             ) : (
-              announcements.slice(0, 4).map((item) => (
+              announcements.slice(0, 5).map((item) => (
                 <div key={item.id} className="py-2.5 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-label text-label-md text-on-surface">{item.title}</p>
-                    <p className="font-body text-body-md text-on-surface-variant">{item.message}</p>
+                    <p className="text-sm font-medium text-white truncate">{item.title}</p>
+                    <p className="text-xs text-slate-400 line-clamp-1">{item.message}</p>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-surface-container-lowest border border-outline-variant font-mono text-[10px] text-tertiary uppercase shrink-0">
+                  <span className="px-2 py-0.5 rounded bg-[#1C212E] border border-white/10 font-mono text-[10px] text-tertiary uppercase shrink-0">
                     {item.category}
                   </span>
                 </div>

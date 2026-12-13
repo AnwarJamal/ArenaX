@@ -22,6 +22,7 @@ export interface StandingsRow {
 export interface Tournament {
   id: string;
   title: string;
+  description?: string;
   gameId: GameId;
   gameLabel: string;
   modeLabel: string;
@@ -32,6 +33,7 @@ export interface Tournament {
   badgeLabel?: string;
   image: string;
   scheduleLabel: string;
+  registrationClosesAt?: string;
   prizePool: string;
   entryFee: string;
   entryFeeInr: number;
@@ -39,6 +41,8 @@ export interface Tournament {
   maxSlots: number;
   slotUnit: string;
   mapOrFormat: string;
+  rulesText?: string;
+  eligibilityText?: string;
   countdownSeconds: number;
   liveMeta?: string;
   winnerText?: string;
@@ -59,14 +63,20 @@ export interface LeaderboardEntry {
 
 export interface RegisteredMatch {
   tournamentId: string;
+  matchId?: string;
   title: string;
   gameLabel: string;
   scheduleLabel: string;
+  roundName?: string;
+  matchStatus?: 'upcoming' | 'live' | 'completed' | 'postponed' | 'cancelled';
   squadName: string;
   captainIgn: string;
   roomId: string;
   passcode: string;
   roomUnlocked: boolean;
+  roomLockReason?: string;
+  roomReleaseScheduledAt?: string;
+  roomReleaseAtIso?: string;
   checkedIn: boolean;
   joinedAt: string;
 }

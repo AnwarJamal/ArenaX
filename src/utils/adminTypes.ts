@@ -7,6 +7,7 @@ export type AdminRole = 'super_admin' | 'tournament_manager' | 'moderator';
 export type AdminSection =
   | 'overview'
   | 'tournaments'
+  | 'players_teams'
   | 'matches'
   | 'players'
   | 'teams'
@@ -24,6 +25,7 @@ export type AdminTournamentStatus = 'draft' | 'upcoming' | 'live' | 'completed' 
 export interface AdminTournament {
   id: string;
   title: string;
+  description?: string;
   gameId: GameId;
   gameLabel: string;
   format: TournamentFormat;
@@ -52,7 +54,7 @@ export interface AdminTournament {
   updatedAt: string;
 }
 
-export type MatchStatus = 'upcoming' | 'live' | 'completed' | 'cancelled';
+export type MatchStatus = 'upcoming' | 'live' | 'completed' | 'postponed' | 'cancelled';
 
 export interface MatchTeamScore {
   teamId: string;
@@ -78,6 +80,7 @@ export interface MatchItem {
   roomId: string;
   passcode: string;
   roomReleaseScheduledAt: string;
+  roomReleaseAtIso?: string;
   roomReleased: boolean;
   verifiedParticipantsOnly: boolean;
   teamScores: MatchTeamScore[];
@@ -121,7 +124,13 @@ export interface LeaderboardPublication {
   updatedBy: string;
 }
 
-export type PlayerVerificationStatus = 'pending' | 'verified' | 'rejected' | 'suspended' | 'banned';
+export type PlayerVerificationStatus =
+  | 'pending'
+  | 'verified'
+  | 'rejected'
+  | 'disqualified'
+  | 'suspended'
+  | 'banned';
 
 export interface RegisteredPlayer {
   id: string;
@@ -183,12 +192,16 @@ export type AnnouncementCategory =
   | 'reminder'
   | 'results';
 
+export type AnnouncementAudience = 'all' | 'tournament_participants';
+
 export interface AnnouncementItem {
   id: string;
   title: string;
   message: string;
   category: AnnouncementCategory;
+  audience?: AnnouncementAudience;
   tournamentId?: string;
+  tournamentTitle?: string;
   published: boolean;
   sentAt: string;
   authorName: string;
@@ -274,7 +287,10 @@ export interface AdminDashboardSnapshot {
     totalTournaments: number;
     activeTournaments: number;
     upcomingTournaments: number;
+    upcomingMatches: number;
+    completedTournaments: number;
     completedMatches: number;
+    pendingApprovals: number;
     totalRegistrations: number;
     totalRevenueInr: number;
     pendingPayments: number;

@@ -1,19 +1,22 @@
 import {
   Ban,
   CheckCircle2,
+  Eye,
   Lock,
   Search,
   ShieldAlert,
   Smartphone,
   UserCheck,
   Users,
+  X,
   XCircle,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { syncPlayerBadgeToFirestore } from '../../firebase';
-import { hasPermission } from '../../utils/adminLogic';
+import { filterSortPaginate, hasPermission } from '../../utils/adminLogic';
 import {
   AdminRole,
+  AdminTournament,
   PlayerVerificationStatus,
   RegisteredPlayer,
   TeamRecord,
@@ -26,9 +29,10 @@ import {
 import { ProfileBadge } from '../ProfileBadge';
 
 interface AdminPlayersTeamsSectionProps {
-  mode: 'players' | 'teams';
+  initialTab?: 'players' | 'teams';
   players: RegisteredPlayer[];
   teams: TeamRecord[];
+  tournaments?: AdminTournament[];
   userRole: AdminRole;
   userEmail: string;
   token: string;
@@ -37,59 +41,84 @@ interface AdminPlayersTeamsSectionProps {
 }
 
 export function AdminPlayersTeamsSection({
-  mode,
+  initialTab = 'players',
   players,
   teams,
+  tournaments = [],
   userRole,
   userEmail,
   token,
   onRefresh,
   onFeedback,
 }: AdminPlayersTeamsSectionProps) {
+  const [activeTab, setActiveTab] = useState<'players' | 'teams'>(initialTab);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [tournamentFilter, setTournamentFilter] = useState('all');
   const [badgeFilter, setBadgeFilter] = useState<'all' | 'user' | 'staff' | 'owner' | 'unverified'>('all');
+  const [page, setPage] = useState(1);
+
   const [badgeBusyId, setBadgeBusyId] = useState<string | null>(null);
-  const [banTarget, setBanTarget] = useState<{
+  const [inspectTeam, setInspectTeam] = useState<TeamRecord | null>(null);
+  const [destructiveAction, setDestructiveAction] = useState<{
     player: RegisteredPlayer;
-    action: 'suspended' | 'banned';
+    type: 'rejected' | 'disqualified' | 'suspended' | 'banned';
+    reason: string;
   } | null>(null);
-  const [banReason, setBanReason] = useState('');
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+    setStatusFilter('all');
+    setPage(1);
+  }, [initialTab]);
 
   const canBan = hasPermission(userRole, 'ban_player');
   const canVerifyBadge = canAssignBadge(userRole, userEmail);
 
-  const filteredPlayers = useMemo(() => {
+  const pagedPlayers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return players.filter((p) => {
-      if (statusFilter !== 'all' && p.verificationStatus !== statusFilter) return false;
-      if (badgeFilter === 'unverified' && p.badge) return false;
-      if (badgeFilter !== 'all' && badgeFilter !== 'unverified' && p.badge !== badgeFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        p.ign.toLowerCase().includes(q) ||
-        p.gameUid.toLowerCase().includes(q) ||
-        p.email.toLowerCase().includes(q) ||
-        p.teamName.toLowerCase().includes(q) ||
-        p.tournamentTitle.toLowerCase().includes(q)
-      );
+    return filterSortPaginate(players, {
+      predicate: (p) => {
+        if (statusFilter !== 'all' && p.verificationStatus !== statusFilter) return false;
+        if (tournamentFilter !== 'all' && p.tournamentId !== tournamentFilter) return false;
+        if (badgeFilter === 'unverified' && p.badge) return false;
+        if (badgeFilter !== 'all' && badgeFilter !== 'unverified' && p.badge !== badgeFilter) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          p.ign.toLowerCase().includes(q) ||
+          p.gameUid.toLowerCase().includes(q) ||
+          p.email.toLowerCase().includes(q) ||
+          p.teamName.toLowerCase().includes(q) ||
+          p.tournamentTitle.toLowerCase().includes(q)
+        );
+      },
+      comparator: (a, b) => b.joinedAt.localeCompare(a.joinedAt),
+      page,
+      pageSize: 8,
     });
-  }, [players, search, statusFilter, badgeFilter]);
+  }, [players, search, statusFilter, tournamentFilter, badgeFilter, page]);
 
-  const filteredTeams = useMemo(() => {
+  const pagedTeams = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return teams.filter((t) => {
-      if (statusFilter !== 'all' && t.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        t.name.toLowerCase().includes(q) ||
-        t.captainIgn.toLowerCase().includes(q) ||
-        t.captainUid.toLowerCase().includes(q)
-      );
+    return filterSortPaginate(teams, {
+      predicate: (t) => {
+        if (statusFilter !== 'all' && t.status !== statusFilter) return false;
+        if (tournamentFilter !== 'all' && t.tournamentId !== tournamentFilter) return false;
+        if (!q) return true;
+        return (
+          t.name.toLowerCase().includes(q) ||
+          t.captainIgn.toLowerCase().includes(q) ||
+          t.captainUid.toLowerCase().includes(q) ||
+          t.tournamentTitle.toLowerCase().includes(q)
+        );
+      },
+      comparator: (a, b) => b.createdAt.localeCompare(a.createdAt),
+      page,
+      pageSize: 8,
     });
-  }, [teams, search, statusFilter]);
+  }, [teams, search, statusFilter, tournamentFilter, page]);
 
   const updatePlayer = async (
     playerId: string,
@@ -160,9 +189,7 @@ export function AdminPlayersTeamsSection({
   const resetDeviceLock = async (playerId: string) => {
     const res = await fetch(`/api/admin/players/${playerId}/reset-device`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+      headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json();
     if (!res.ok) {
@@ -194,42 +221,105 @@ export function AdminPlayersTeamsSection({
     onFeedback(`Updated team ${data.team.name}.`);
   };
 
+  const currentPaged = activeTab === 'players' ? pagedPlayers : pagedTeams;
+
   return (
     <div className="flex flex-col gap-5">
-      {/* Search & Status Filter */}
+      {/* Players | Teams Switcher + Search/Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex-1 max-w-sm">
+        <div className="inline-flex p-1 rounded-md bg-[#141720] border border-white/10">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('players');
+              setStatusFilter('all');
+              setPage(1);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold cursor-pointer ${
+              activeTab === 'players'
+                ? 'bg-volt text-on-volt'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            Players ({players.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('teams');
+              setStatusFilter('all');
+              setPage(1);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold cursor-pointer ${
+              activeTab === 'teams'
+                ? 'bg-tertiary text-on-tertiary'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" aria-hidden="true" />
+            Teams ({teams.length})
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+          <div className="relative flex-1 min-w-[200px] max-w-xs">
             <Search
-              className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
               type="search"
-              aria-label={`Search ${mode}`}
+              aria-label={`Search ${activeTab}`}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder={
-                mode === 'players'
-                  ? 'Search IGN, UID, squad, tournament...'
-                  : 'Search team name, captain IGN, UID...'
+                activeTab === 'players'
+                  ? 'Search player, FF UID, team...'
+                  : 'Search team, captain IGN, UID...'
               }
-              className="w-full pl-9 pr-3 py-2 rounded bg-surface-container border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-tertiary"
+              className="w-full pl-9 pr-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white focus:outline-none focus:border-tertiary"
             />
           </div>
 
+          {tournaments.length > 0 && (
+            <select
+              aria-label="Filter by tournament"
+              value={tournamentFilter}
+              onChange={(e) => {
+                setTournamentFilter(e.target.value);
+                setPage(1);
+              }}
+              className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white max-w-[200px]"
+            >
+              <option value="all">All Tournaments</option>
+              {tournaments.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
-            aria-label={`Filter ${mode} status`}
+            aria-label={`Filter ${activeTab} status`}
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded bg-surface-container border border-outline-variant text-sm text-on-surface"
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
           >
             <option value="all">All Statuses</option>
-            {mode === 'players' ? (
+            {activeTab === 'players' ? (
               <>
-                <option value="verified">Verified</option>
-                <option value="pending">Pending Verification</option>
+                <option value="verified">Approved / Verified</option>
+                <option value="pending">Pending</option>
                 <option value="rejected">Rejected</option>
+                <option value="disqualified">Disqualified</option>
                 <option value="suspended">Suspended</option>
                 <option value="banned">Banned</option>
               </>
@@ -243,16 +333,17 @@ export function AdminPlayersTeamsSection({
             )}
           </select>
 
-          {mode === 'players' && (
+          {activeTab === 'players' && (
             <select
               aria-label="Filter players by badge"
               value={badgeFilter}
-              onChange={(e) =>
+              onChange={(e) => {
                 setBadgeFilter(
                   e.target.value as 'all' | 'user' | 'staff' | 'owner' | 'unverified'
-                )
-              }
-              className="px-3 py-2 rounded bg-surface-container border border-outline-variant text-sm text-on-surface"
+                );
+                setPage(1);
+              }}
+              className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
             >
               <option value="all">All Badges</option>
               <option value="owner">Owner Badge</option>
@@ -262,383 +353,480 @@ export function AdminPlayersTeamsSection({
             </select>
           )}
         </div>
-
-        <span className="font-mono text-mono-sm text-tertiary">
-          {mode === 'players' ? (
-            <span className="inline-flex items-center gap-1.5">
-              <UserCheck className="w-4 h-4" aria-hidden="true" />
-              {filteredPlayers.length} Players
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5">
-              <Users className="w-4 h-4" aria-hidden="true" />
-              {filteredTeams.length} Teams
-            </span>
-          )}
-        </span>
       </div>
 
-      {/* Owner-Only Badge Governance Notice */}
-      {mode === 'players' && (
-        <div className="p-3 rounded-md bg-surface-container-low border border-tertiary/40 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-body text-on-surface-variant">
-            <strong className="text-volt font-label">PROFILE BADGE SYSTEM:</strong>{' '}
-            Verified badges (<span className="text-volt font-mono">OWNER</span>,{' '}
-            <span className="text-tertiary font-mono">STAFF</span>,{' '}
-            <span className="text-primary font-mono">USER</span>) appear on the top-left corner of each verified player&apos;s profile.
+      {/* Owner Badge Governance Bar */}
+      {activeTab === 'players' && (
+        <div className="px-4 py-2.5 rounded-md bg-[#141720] border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+          <span>
+            <strong className="text-volt">BADGE SYSTEM:</strong> Owner-verified badges appear on the top-left corner of player profiles.
           </span>
-          <span
-            className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${
-              canVerifyBadge ? 'text-volt' : 'text-outline'
-            }`}
-          >
+          <span className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${canVerifyBadge ? 'text-volt' : 'text-slate-400'}`}>
             <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             {canVerifyBadge
               ? 'Owner Active: Verify, grant & remove roles'
-              : userRole === 'super_admin'
-              ? 'Admin Active: Can remove non-owner roles · Grant is Owner Only'
-              : 'Read-only: Only the Owner can grant badges'}
+              : 'Read-only badge grant (Owner only)'}
           </span>
         </div>
       )}
 
       {/* Players Table */}
-      {mode === 'players' && (
-        <div className="rounded-md bg-surface-container border border-outline-variant/50 overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-outline-variant/50 bg-surface-container-low">
-                <th className="py-3 px-4 font-label text-label-md text-tertiary">PLAYER PROFILE</th>
-                <th className="py-3 px-4 font-label text-label-md text-tertiary">SQUAD / EVENT</th>
-                <th className="py-3 px-4 font-label text-label-md text-tertiary">
-                  OWNER BADGE VERIFICATION
-                </th>
-                <th className="py-3 px-4 font-label text-label-md text-tertiary">STATUS</th>
-                <th className="py-3 px-4 font-label text-label-md text-tertiary text-right">
-                  MODERATION
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/30">
-              {filteredPlayers.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-8 px-4 text-center font-body text-outline">
-                    No verified players have signed in or registered yet.
-                  </td>
+      {activeTab === 'players' && (
+        <div className="rounded-lg bg-[#141720] border border-white/10 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-white/10 bg-[#181C26]">
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">PLAYER NAME</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">FREE FIRE UID</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">TEAM &amp; EVENT</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">REG DATE</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">BADGE</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">STATUS</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary text-right">ACTIONS</th>
                 </tr>
-              ) : (
-                filteredPlayers.map((p) => (
-                <tr key={p.id} className="hover:bg-surface-container-high/50">
-                  <td className="py-4 px-4">
-                    <div className="relative pt-3 pl-2.5 pr-3 pb-2 rounded bg-surface-container-low border border-outline-variant/60 inline-flex items-center gap-3 min-w-[210px]">
-                      <ProfileBadge
-                        badge={p.badge ?? null}
-                        corner
-                        showUnverified
-                        size="xs"
-                        cornerClassName="-top-2.5 -left-1.5"
-                      />
-                      <div className="w-8 h-8 rounded-full bg-primary-container border border-volt/70 flex items-center justify-center font-headline text-xs text-volt shrink-0">
-                        {(p.ign[0] || 'P').toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-title text-title-md text-on-surface truncate">
-                          {p.ign}
+              </thead>
+              <tbody className="divide-y divide-white/10">
+                {pagedPlayers.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-10 px-4 text-center text-sm text-slate-400">
+                      No matching players found.
+                    </td>
+                  </tr>
+                ) : (
+                  pagedPlayers.rows.map((p) => (
+                    <tr key={p.id} className="hover:bg-white/[0.02]">
+                      <td className="py-3 px-4">
+                        <div className="relative pt-2.5 pl-2 pr-2.5 pb-1.5 rounded bg-[#0E1016] border border-white/10 inline-flex items-center gap-2.5 min-w-[180px]">
+                          <ProfileBadge
+                            badge={p.badge ?? null}
+                            corner
+                            showUnverified
+                            size="xs"
+                            cornerClassName="-top-2 -left-1.5"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-semibold text-sm text-white truncate">{p.ign}</div>
+                            <div className="font-mono text-[11px] text-slate-400 truncate">
+                              {p.email}
+                            </div>
+                          </div>
                         </div>
-                        <div className="font-mono text-[11px] text-tertiary truncate">
-                          {p.gameUid ? `UID: ${p.gameUid} · ` : ''}
-                          {p.email}
-                        </div>
-                      </div>
-                    </div>
-                    {p.boundDeviceId && (
-                      <div className="mt-1.5">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-lowest border border-tertiary/40 font-mono text-[10px] text-volt">
-                          <Smartphone className="w-3 h-3" aria-hidden="true" />
-                          Device: {p.boundDeviceId}
-                        </span>
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="text-sm text-on-surface">{p.teamName}</div>
-                    <div className="text-xs text-outline">{p.tournamentTitle}</div>
-                  </td>
-                  <td className="py-3 px-4">
-                    {canVerifyBadge ? (
-                      <div className="flex flex-col gap-1.5">
-                        <div className="inline-flex flex-wrap items-center gap-1">
-                          {(['user', 'staff', 'owner'] as ProfileBadgeType[]).map((badgeOption) => {
-                            const active = p.badge === badgeOption;
-                            return (
+                        {p.boundDeviceId && (
+                          <div className="mt-1">
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-tertiary">
+                              <Smartphone className="w-3 h-3" aria-hidden="true" />
+                              {p.boundDeviceId.slice(0, 12)}...
+                            </span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-slate-200">
+                        {p.gameUid || '—'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="text-sm text-white">{p.teamName}</div>
+                        <div className="text-xs text-slate-400">{p.tournamentTitle}</div>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-slate-400 whitespace-nowrap">
+                        {new Date(p.joinedAt).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </td>
+                      <td className="py-3 px-4">
+                        {canVerifyBadge ? (
+                          <div className="inline-flex flex-wrap items-center gap-1">
+                            {(['user', 'staff', 'owner'] as ProfileBadgeType[]).map((opt) => (
                               <button
-                                key={badgeOption}
+                                key={opt}
                                 type="button"
-                                aria-label={`Grant ${badgeOption} badge to ${p.ign}`}
+                                aria-label={`Grant ${opt} badge to ${p.ign}`}
                                 disabled={badgeBusyId === p.id}
-                                onClick={() => void assignProfileBadge(p, badgeOption)}
-                                className={`px-2 py-1 rounded font-label text-[11px] uppercase border cursor-pointer transition-colors disabled:opacity-50 ${
-                                  active
-                                    ? badgeOption === 'owner'
-                                      ? 'bg-volt text-on-volt border-on-volt'
-                                      : badgeOption === 'staff'
-                                      ? 'bg-tertiary text-on-tertiary border-on-tertiary'
+                                onClick={() => void assignProfileBadge(p, opt)}
+                                className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase border cursor-pointer disabled:opacity-50 ${
+                                  p.badge === opt
+                                    ? opt === 'owner'
+                                      ? 'bg-volt text-on-volt border-volt'
+                                      : opt === 'staff'
+                                      ? 'bg-tertiary text-on-tertiary border-tertiary'
                                       : 'bg-primary-container text-volt border-volt'
-                                    : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:border-volt hover:text-on-surface'
+                                    : 'bg-[#0E1016] text-slate-400 border-white/15 hover:text-white'
                                 }`}
                               >
-                                {badgeOption}
+                                {opt}
                               </button>
-                            );
-                          })}
-                          {p.badge && (
-                            <button
-                              type="button"
-                              aria-label={`Remove role from ${p.ign}`}
-                              disabled={badgeBusyId === p.id}
-                              onClick={() => void assignProfileBadge(p, null)}
-                              className="px-2 py-1 rounded font-label text-[11px] bg-surface-container-lowest border border-error/50 text-error hover:bg-error/10 cursor-pointer disabled:opacity-50"
-                            >
-                              Remove Role
-                            </button>
-                          )}
-                        </div>
-                        <span className="font-mono text-[10px] text-outline">
-                          {p.badgeVerified
-                            ? `Verified (${p.badge?.toUpperCase()}) by Owner`
-                            : 'Select badge to verify user'}
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-start gap-1.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <ProfileBadge badge={p.badge ?? null} showUnverified size="xs" />
-                          {p.badge &&
-                            canRemoveBadge(userRole, userEmail, p.badge ?? null, p.email) && (
+                            ))}
+                            {p.badge && (
                               <button
                                 type="button"
                                 aria-label={`Remove role from ${p.ign}`}
                                 disabled={badgeBusyId === p.id}
                                 onClick={() => void assignProfileBadge(p, null)}
-                                className="px-2 py-1 rounded font-label text-[11px] bg-surface-container-lowest border border-error/50 text-error hover:bg-error/10 cursor-pointer disabled:opacity-50"
+                                className="px-2 py-0.5 rounded font-mono text-[10px] border border-error/40 text-error hover:bg-error/10 cursor-pointer"
                               >
                                 Remove Role
                               </button>
                             )}
-                        </div>
-                        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-outline">
-                          <Lock className="w-3 h-3" aria-hidden="true" />
-                          Grant: Owner Only
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5">
+                            <ProfileBadge badge={p.badge ?? null} showUnverified size="xs" />
+                            {p.badge &&
+                              canRemoveBadge(userRole, userEmail, p.badge ?? null, p.email) && (
+                                <button
+                                  type="button"
+                                  aria-label={`Remove role from ${p.ign}`}
+                                  disabled={badgeBusyId === p.id}
+                                  onClick={() => void assignProfileBadge(p, null)}
+                                  className="px-2 py-0.5 rounded font-mono text-[10px] border border-error/40 text-error cursor-pointer"
+                                >
+                                  Remove Role
+                                </button>
+                              )}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded font-mono text-[11px] uppercase ${
+                            p.verificationStatus === 'verified'
+                              ? 'bg-success/15 text-success border border-success/40'
+                              : p.verificationStatus === 'pending'
+                              ? 'bg-warning/15 text-warning border border-warning/40'
+                              : 'bg-error/15 text-error border border-error/40'
+                          }`}
+                        >
+                          {p.verificationStatus}
                         </span>
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-3 px-4">
-                    <span
-                      className={`inline-flex items-center gap-1 font-label text-xs uppercase ${
-                        p.verificationStatus === 'verified'
-                          ? 'text-success'
-                          : p.verificationStatus === 'pending'
-                          ? 'text-warning'
-                          : 'text-error'
-                      }`}
-                    >
-                      {p.verificationStatus}
-                    </span>
-                    <div className="font-mono text-[11px] text-outline mt-0.5">
-                      {p.registrationApproved ? 'Reg Approved' : 'Account Registered'}
-                    </div>
-                    {p.banReason && (
-                      <p className="text-[11px] text-error mt-0.5">{p.banReason}</p>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <div className="inline-flex flex-wrap justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updatePlayer(p.id, {
-                            verificationStatus: 'verified',
-                            registrationApproved: true,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-success/20 border border-success/50 text-success font-label text-[11px] cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                        Verify &amp; Approve
-                      </button>
-                      {p.boundDeviceId && (
-                        <button
-                          type="button"
-                          onClick={() => resetDeviceLock(p.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container-high border border-tertiary/60 text-tertiary font-label text-[11px] cursor-pointer"
-                        >
-                          <Smartphone className="w-3 h-3" aria-hidden="true" />
-                          Reset Device
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updatePlayer(p.id, {
-                            verificationStatus: 'rejected',
-                            registrationApproved: false,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-on-surface-variant font-label text-[11px] cursor-pointer"
-                      >
-                        <XCircle className="w-3 h-3" aria-hidden="true" />
-                        Reject
-                      </button>
-                      {canBan && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setBanTarget({ player: p, action: 'suspended' });
-                            setBanReason('');
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-error/20 border border-error/50 text-error font-label text-[11px] cursor-pointer"
-                        >
-                          <Ban className="w-3 h-3" aria-hidden="true" />
-                          Suspend/Ban
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Teams Grid */}
-      {mode === 'teams' && (
-        filteredTeams.length === 0 ? (
-          <div className="p-8 rounded-md bg-surface-container border border-outline-variant/50 text-center font-body text-outline">
-            No squads have registered for Free Fire MAX brackets yet.
+                        {p.banReason && (
+                          <p className="text-[11px] text-error mt-1 max-w-[160px] truncate">
+                            {p.banReason}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex flex-wrap justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void updatePlayer(p.id, {
+                                verificationStatus: 'verified',
+                                registrationApproved: true,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-success/15 border border-success/40 text-success text-xs font-semibold cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDestructiveAction({
+                                player: p,
+                                type: 'rejected',
+                                reason: '',
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-300 hover:border-warning text-xs font-semibold cursor-pointer"
+                          >
+                            <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDestructiveAction({
+                                player: p,
+                                type: 'disqualified',
+                                reason: '',
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-error/15 border border-error/40 text-error text-xs font-semibold cursor-pointer"
+                          >
+                            <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                            Disqualify
+                          </button>
+                          {p.boundDeviceId && (
+                            <button
+                              type="button"
+                              onClick={() => void resetDeviceLock(p.id)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#1C212E] border border-tertiary/40 text-tertiary text-xs cursor-pointer"
+                              title="Reset single-device lock"
+                            >
+                              <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                          {canBan && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDestructiveAction({
+                                  player: p,
+                                  type: 'suspended',
+                                  reason: '',
+                                })
+                              }
+                              className="px-2 py-1 rounded bg-[#1C212E] border border-error/40 text-error text-xs cursor-pointer"
+                            >
+                              Ban
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-        ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredTeams.map((t) => (
-            <article
-              key={t.id}
-              className="p-4 rounded-md bg-surface-container border border-outline-variant/60 flex flex-col gap-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="font-label text-[11px] text-tertiary">
-                    {t.tournamentTitle} · {t.groupName}
-                  </span>
-                  <h3 className="font-headline text-title-lg text-on-surface">{t.name}</h3>
-                  <p className="font-mono text-xs text-outline">
-                    Capt: {t.captainIgn} ({t.captainUid})
-                  </p>
-                </div>
-                <select
-                  aria-label={`Status for team ${t.name}`}
-                  value={t.status}
-                  onChange={(e) =>
-                    updateTeam(t.id, { status: e.target.value as TeamRecord['status'] })
-                  }
-                  className="px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-xs font-label text-on-surface"
-                >
-                  <option value="approved">Approved</option>
-                  <option value="pending">Pending</option>
-                  <option value="rejected">Rejected</option>
-                  <option value="suspended">Suspended</option>
-                </select>
-              </div>
-
-              <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant/40 flex flex-col gap-1.5">
-                <span className="font-label text-[11px] text-outline">
-                  ROSTER MEMBERS ({t.members.length})
-                </span>
-                {t.members.map((m) => (
-                  <div
-                    key={m.gameUid}
-                    className="flex items-center justify-between text-xs text-on-surface-variant"
-                  >
-                    <span className="font-medium text-on-surface">{m.ign}</span>
-                    <span className="font-mono text-outline">
-                      {m.gameUid} · {m.role}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </article>
-          ))}
         </div>
-        )
       )}
 
-      {/* Suspend / Ban Confirmation Dialog */}
-      {banTarget && (
+      {/* Teams Table */}
+      {activeTab === 'teams' && (
+        <div className="rounded-lg bg-[#141720] border border-white/10 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-white/10 bg-[#181C26]">
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">TEAM NAME</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">CAPTAIN &amp; UID</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">TOURNAMENT</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">MEMBERS</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary">STATUS</th>
+                  <th className="py-3 px-4 font-mono text-xs text-tertiary text-right">ROSTER</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/10">
+                {pagedTeams.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-10 px-4 text-center text-sm text-slate-400">
+                      No matching teams registered yet.
+                    </td>
+                  </tr>
+                ) : (
+                  pagedTeams.rows.map((t) => (
+                    <tr key={t.id} className="hover:bg-white/[0.02]">
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-sm text-white">{t.name}</p>
+                        <p className="font-mono text-[11px] text-slate-400">{t.groupName}</p>
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="text-sm text-slate-200">{t.captainIgn}</p>
+                        <p className="font-mono text-[11px] text-tertiary">{t.captainUid}</p>
+                      </td>
+                      <td className="py-3 px-4 text-sm text-slate-300">{t.tournamentTitle}</td>
+                      <td className="py-3 px-4 font-mono text-xs text-white">
+                        {t.members.length} player{t.members.length === 1 ? '' : 's'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <select
+                          aria-label={`Status for team ${t.name}`}
+                          value={t.status}
+                          onChange={(e) =>
+                            void updateTeam(t.id, { status: e.target.value as TeamRecord['status'] })
+                          }
+                          className="px-2.5 py-1 rounded bg-[#0E1016] border border-white/15 text-xs text-white"
+                        >
+                          <option value="approved">Approved</option>
+                          <option value="pending">Pending</option>
+                          <option value="rejected">Rejected</option>
+                          <option value="suspended">Suspended</option>
+                        </select>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setInspectTeam(t)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#1C212E] border border-tertiary/40 text-tertiary text-xs font-semibold cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                          View Members
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Pagination Bar */}
+      <div className="px-4 py-3 rounded-lg bg-[#141720] border border-white/10 flex items-center justify-between text-xs text-slate-400">
+        <span>
+          Showing {currentPaged.rows.length} of {currentPaged.total}{' '}
+          {activeTab === 'players' ? 'players' : 'teams'} · Page {currentPaged.page} of{' '}
+          {currentPaged.totalPages}
+        </span>
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            disabled={currentPaged.page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-200 disabled:opacity-40 cursor-pointer"
+          >
+            Prev
+          </button>
+          <button
+            type="button"
+            disabled={currentPaged.page >= currentPaged.totalPages}
+            onClick={() => setPage((p) => Math.min(currentPaged.totalPages, p + 1))}
+            className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-200 disabled:opacity-40 cursor-pointer"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+
+      {/* Team Members Roster Inspection Modal */}
+      {inspectTeam && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="team-members-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+        >
+          <div className="max-w-lg w-full rounded-lg bg-[#141720] border border-tertiary/50 p-5 flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+              <div>
+                <span className="font-mono text-xs text-tertiary">
+                  {inspectTeam.tournamentTitle} · {inspectTeam.groupName}
+                </span>
+                <h3 id="team-members-title" className="font-headline text-lg text-white">
+                  {inspectTeam.name} Roster
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectTeam(null)}
+                aria-label="Close team roster"
+                className="p-1.5 rounded bg-[#1C212E] text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {inspectTeam.members.map((m) => (
+                <div
+                  key={`${m.gameUid}-${m.ign}`}
+                  className="p-3 rounded-md bg-[#0E1016] border border-white/10 flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-white">{m.ign}</p>
+                    <p className="font-mono text-xs text-tertiary">UID: {m.gameUid}</p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-[#1C212E] border border-white/10 font-mono text-[11px] text-volt">
+                    {m.role}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setInspectTeam(null)}
+                className="px-4 py-2 rounded-md bg-volt text-on-volt text-sm font-semibold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Destructive Action Confirmation Dialog (Reject / Disqualify / Suspend / Ban) */}
+      {destructiveAction && (
         <div
           role="alertdialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
         >
-          <div className="max-w-md w-full rounded-lg bg-surface-container border-2 border-error p-5 flex flex-col gap-4 shadow-[5px_5px_0_0] shadow-magenta">
+          <div className="max-w-md w-full rounded-lg bg-[#141720] border border-error/60 p-5 flex flex-col gap-4">
             <div className="flex items-center gap-2">
               <ShieldAlert className="w-5 h-5 text-error" aria-hidden="true" />
-              <h3 className="font-headline text-title-lg text-on-surface">
-                Moderation Action: {banTarget.player.ign}
+              <h3 className="font-headline text-lg text-white">
+                Confirm {destructiveAction.type.toUpperCase()}: {destructiveAction.player.ign}
               </h3>
             </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setBanTarget({ ...banTarget, action: 'suspended' })}
-                className={`flex-1 py-1.5 rounded font-label text-xs border cursor-pointer ${
-                  banTarget.action === 'suspended'
-                    ? 'bg-warning text-on-warning border-on-warning'
-                    : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
-                }`}
-              >
-                Temporary Suspend
-              </button>
-              <button
-                type="button"
-                onClick={() => setBanTarget({ ...banTarget, action: 'banned' })}
-                className={`flex-1 py-1.5 rounded font-label text-xs border cursor-pointer ${
-                  banTarget.action === 'banned'
-                    ? 'bg-error text-on-error border-on-error'
-                    : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
-                }`}
-              >
-                Permanent Ban
-              </button>
-            </div>
+            <p className="text-sm text-slate-300">
+              {destructiveAction.type === 'disqualified'
+                ? `This will disqualify ${destructiveAction.player.ign} (${destructiveAction.player.teamName}) and revoke match room access.`
+                : destructiveAction.type === 'rejected'
+                ? `This will reject ${destructiveAction.player.ign}'s registration in ${destructiveAction.player.tournamentTitle}.`
+                : `Apply moderation action to ${destructiveAction.player.ign}.`}
+            </p>
+
+            {(destructiveAction.type === 'suspended' || destructiveAction.type === 'banned') && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDestructiveAction({ ...destructiveAction, type: 'suspended' })
+                  }
+                  className={`flex-1 py-1.5 rounded text-xs font-semibold border cursor-pointer ${
+                    destructiveAction.type === 'suspended'
+                      ? 'bg-warning text-on-warning border-warning'
+                      : 'bg-[#0E1016] text-slate-300 border-white/15'
+                  }`}
+                >
+                  Suspend
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDestructiveAction({ ...destructiveAction, type: 'banned' })
+                  }
+                  className={`flex-1 py-1.5 rounded text-xs font-semibold border cursor-pointer ${
+                    destructiveAction.type === 'banned'
+                      ? 'bg-error text-on-error border-error'
+                      : 'bg-[#0E1016] text-slate-300 border-white/15'
+                  }`}
+                >
+                  Permanent Ban
+                </button>
+              </div>
+            )}
+
             <input
               type="text"
-              value={banReason}
-              onChange={(e) => setBanReason(e.target.value)}
-              placeholder="Rule violation reason (e.g. Emulator detected in Room #4)"
-              className="w-full px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+              value={destructiveAction.reason}
+              onChange={(e) =>
+                setDestructiveAction({ ...destructiveAction, reason: e.target.value })
+              }
+              placeholder="Optional reason / marshal note..."
+              className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
             />
+
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setBanTarget(null)}
-                className="px-4 py-2 rounded bg-surface-container-high text-on-surface font-label text-label-md cursor-pointer"
+                onClick={() => setDestructiveAction(null)}
+                className="px-4 py-2 rounded-md bg-[#1C212E] text-slate-200 text-sm font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={async () => {
-                  await updatePlayer(banTarget.player.id, {
-                    verificationStatus: banTarget.action,
+                  await updatePlayer(destructiveAction.player.id, {
+                    verificationStatus: destructiveAction.type,
                     registrationApproved: false,
-                    banReason: banReason.trim() || 'Fair play violation',
+                    banReason:
+                      destructiveAction.reason.trim() ||
+                      `Marked ${destructiveAction.type} by admin`,
                   });
-                  setBanTarget(null);
+                  setDestructiveAction(null);
                 }}
-                className="px-4 py-2 rounded bg-error text-on-error font-label text-label-md cursor-pointer"
+                className="px-4 py-2 rounded-md bg-error text-on-error text-sm font-semibold cursor-pointer"
               >
-                Confirm {banTarget.action === 'banned' ? 'Ban' : 'Suspension'}
+                Confirm {destructiveAction.type}
               </button>
             </div>
           </div>

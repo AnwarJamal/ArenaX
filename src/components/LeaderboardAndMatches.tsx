@@ -1,4 +1,4 @@
-import { Check, Copy, KeyRound, ShieldCheck, Trophy } from 'lucide-react';
+import { Check, Copy, KeyRound, Lock, ShieldCheck, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { LEADERBOARD_ENTRIES, LeaderboardEntry, RegisteredMatch } from '../data/arenaxData';
 
@@ -181,49 +181,82 @@ export function LeaderboardAndMatches({
                 className="p-gutter-lg rounded-md bg-surface-container border-2 border-volt shadow-[5px_5px_0_0] shadow-magenta flex flex-col gap-gutter-md justify-between"
               >
                 <div className="flex flex-col gap-gutter-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-label text-label-md text-tertiary">{match.gameLabel}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-label text-label-md text-tertiary">{match.gameLabel}</span>
+                      {match.matchStatus && (
+                        <span
+                          className={`px-2 py-0.5 rounded font-mono text-[11px] uppercase border ${
+                            match.matchStatus === 'live'
+                              ? 'bg-magenta/15 border-magenta/50 text-magenta'
+                              : match.matchStatus === 'cancelled'
+                              ? 'bg-error/15 border-error/50 text-error'
+                              : match.matchStatus === 'postponed'
+                              ? 'bg-warning/15 border-warning/50 text-warning'
+                              : 'bg-surface-container-high border-outline-variant text-on-surface-variant'
+                          }`}
+                        >
+                          {match.matchStatus}
+                        </span>
+                      )}
+                    </div>
                     <span className="inline-flex items-center gap-1 font-label text-label-md text-success">
                       <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                      SLOT CONFIRMED
+                      {match.checkedIn ? 'SLOT CONFIRMED' : 'PENDING CHECK-IN'}
                     </span>
                   </div>
                   <h3 className="font-headline text-title-lg text-on-surface">{match.title}</h3>
                   <p className="font-mono text-mono-sm text-on-surface-variant">
-                    Squad: {match.squadName} · Capt: {match.captainIgn} · {match.scheduleLabel}
+                    {match.roundName ? `${match.roundName} · ` : ''}Squad: {match.squadName} · Capt:{' '}
+                    {match.captainIgn} · {match.scheduleLabel}
                   </p>
                 </div>
 
-                <div className="p-gutter-md rounded bg-surface-container-low border border-outline-variant/50 flex flex-wrap items-center justify-between gap-gutter-sm">
-                  <div className="flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-secondary" aria-hidden="true" />
+                {match.roomUnlocked && match.roomId ? (
+                  <div className="p-gutter-md rounded bg-surface-container-low border border-outline-variant/50 flex flex-wrap items-center justify-between gap-gutter-sm">
+                    <div className="flex items-center gap-2">
+                      <KeyRound className="w-4 h-4 text-secondary" aria-hidden="true" />
+                      <div className="flex flex-col">
+                        <span className="font-label text-label-md text-outline">ROOM ID / PASSCODE</span>
+                        <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                          {match.roomId} · {match.passcode}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(`Room: ${match.roomId} | Pass: ${match.passcode}`, match.tournamentId)
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant hover:border-tertiary font-label text-label-md text-on-surface cursor-pointer"
+                    >
+                      {copiedKey === match.tournamentId ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+                          Copy Keys
+                        </>
+                      )}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-gutter-md rounded bg-surface-container-low border border-outline-variant/50 flex items-center gap-2.5">
+                    <Lock className="w-4 h-4 text-warning shrink-0" aria-hidden="true" />
                     <div className="flex flex-col">
-                      <span className="font-label text-label-md text-outline">ROOM ID / PASSCODE</span>
-                      <span className="font-mono text-mono-md text-on-surface tabular-nums">
-                        {match.roomId} · {match.passcode}
+                      <span className="font-label text-label-md text-warning">
+                        ROOM CREDENTIALS LOCKED
+                      </span>
+                      <span className="font-body text-xs text-on-surface-variant">
+                        {match.roomLockReason ||
+                          'Room ID and password will appear here once published and within the scheduled release window.'}
                       </span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopy(`Room: ${match.roomId} | Pass: ${match.passcode}`, match.tournamentId)
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant hover:border-tertiary font-label text-label-md text-on-surface cursor-pointer"
-                  >
-                    {copiedKey === match.tournamentId ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
-                        Copy Keys
-                      </>
-                    )}
-                  </button>
-                </div>
+                )}
 
                 <div className="flex items-center justify-between pt-1">
                   <span className="font-mono text-mono-sm text-outline">

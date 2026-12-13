@@ -1,6 +1,6 @@
-import { CheckCircle2, Lock, ShieldAlert, ShieldCheck, Smartphone, Trophy, Users, X } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, Lock, MapPin, ShieldAlert, ShieldCheck, Smartphone, Trophy, Users, X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
-import { PlayerProfile, Tournament } from '../data/arenaxData';
+import { formatHMS, PlayerProfile, Tournament } from '../data/arenaxData';
 import { getBadgeMeta, ProfileBadge as ProfileBadgeType } from '../utils/badgeLogic';
 import {
   SERVER_REGIONS,
@@ -9,6 +9,7 @@ import {
   validatePlayerProfileInput,
 } from '../utils/profileLogic';
 import { ProfileBadge } from './ProfileBadge';
+import { ResilientImage } from './ResilientImage';
 
 interface JoinModalProps {
   tournament: Tournament | null;
@@ -299,6 +300,7 @@ interface AuthModalProps {
   signingIn: boolean;
   onClose: () => void;
   onGoogleSignIn: () => Promise<void> | void;
+  onGoogleRedirectSignIn?: () => Promise<void> | void;
   onSaveProfile: (profile: PlayerProfile) => Promise<boolean | void> | void;
   onSignOut: () => void;
 }
@@ -315,6 +317,7 @@ export function AuthModal({
   signingIn,
   onClose,
   onGoogleSignIn,
+  onGoogleRedirectSignIn,
   onSaveProfile,
   onSignOut,
 }: AuthModalProps) {
@@ -476,6 +479,17 @@ export function AuthModal({
               </svg>
               <span>{signingIn ? 'Verifying Google & Device Lock...' : 'Continue with Google'}</span>
             </button>
+
+            {onGoogleRedirectSignIn && (
+              <button
+                type="button"
+                disabled={signingIn || !deviceId}
+                onClick={() => void onGoogleRedirectSignIn()}
+                className="w-full py-2.5 px-4 rounded bg-surface-container-low border border-outline-variant hover:border-tertiary text-on-surface-variant hover:text-tertiary font-label text-label-md transition-colors cursor-pointer disabled:opacity-60"
+              >
+                Popup blocked or mobile browser? Continue with Redirect
+              </button>
+            )}
 
             <div className="flex items-center justify-between text-xs text-outline pt-1">
               <span className="inline-flex items-center gap-1.5">
@@ -716,6 +730,199 @@ export function PolicyModal({ topic, onClose }: PolicyModalProps) {
           >
             Got It
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface TournamentDetailsModalProps {
+  tournament: (Tournament & { registrationClosed?: boolean }) | null;
+  alreadyJoined: boolean;
+  onClose: () => void;
+  onJoin: (tournament: Tournament) => void;
+  onViewStandings: (tournament: Tournament) => void;
+}
+
+export function TournamentDetailsModal({
+  tournament,
+  alreadyJoined,
+  onClose,
+  onJoin,
+  onViewStandings,
+}: TournamentDetailsModalProps) {
+  useEffect(() => {
+    if (!tournament) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tournament, onClose]);
+
+  if (!tournament) return null;
+
+  const remainingSlots = Math.max(0, tournament.maxSlots - tournament.registeredSlots);
+  const fillPercent = Math.min(
+    100,
+    Math.round((tournament.registeredSlots / Math.max(1, tournament.maxSlots)) * 100)
+  );
+  const closed = Boolean(tournament.registrationClosed);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="details-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+    >
+      <div className="w-full max-w-2xl rounded-lg bg-surface-container border-2 border-tertiary shadow-[6px_6px_0_0] shadow-magenta overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="relative h-44 sm:h-52 shrink-0">
+          <ResilientImage
+            src={tournament.image}
+            alt={tournament.title}
+            fallbackLabel={tournament.title}
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-surface-container via-surface-container/30 to-transparent" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close tournament details"
+            className="absolute top-3 right-3 p-2 rounded bg-surface-container-lowest/90 text-on-surface border border-outline-variant hover:border-volt cursor-pointer"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
+          <div className="absolute bottom-3 left-4 right-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <span className="font-label text-label-md text-volt">{tournament.gameLabel}</span>
+              <h3 id="details-modal-title" className="font-headline text-headline-md text-on-surface">
+                {tournament.title}
+              </h3>
+            </div>
+            {tournament.countdownSeconds > 0 && (
+              <span className="px-2.5 py-1 rounded bg-surface-container-lowest/95 border border-volt/60 font-mono text-mono-sm text-volt tabular-nums">
+                {formatHMS(tournament.countdownSeconds)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="p-gutter-lg overflow-y-auto flex flex-col gap-gutter-md">
+          {tournament.description && (
+            <p className="font-body text-body-md text-on-surface-variant leading-relaxed">
+              {tournament.description}
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="p-3 rounded bg-surface-container-low border border-outline-variant/50">
+              <span className="flex items-center gap-1 font-label text-label-md text-outline">
+                <MapPin className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+                MAP / MODE
+              </span>
+              <span className="font-mono text-xs text-on-surface mt-0.5 block">
+                {tournament.mapOrFormat}
+              </span>
+            </div>
+            <div className="p-3 rounded bg-surface-container-low border border-outline-variant/50">
+              <span className="flex items-center gap-1 font-label text-label-md text-outline">
+                <Calendar className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+                SCHEDULE
+              </span>
+              <span className="font-mono text-xs text-on-surface mt-0.5 block">
+                {tournament.scheduleLabel}
+              </span>
+            </div>
+            <div className="p-3 rounded bg-surface-container-low border border-outline-variant/50">
+              <span className="flex items-center gap-1 font-label text-label-md text-outline">
+                <Trophy className="w-3.5 h-3.5 text-volt" aria-hidden="true" />
+                REWARD
+              </span>
+              <span className="font-mono text-xs text-secondary mt-0.5 block">
+                {tournament.prizePool}
+              </span>
+            </div>
+            <div className="p-3 rounded bg-surface-container-low border border-outline-variant/50">
+              <span className="flex items-center gap-1 font-label text-label-md text-outline">
+                <Clock className="w-3.5 h-3.5 text-magenta" aria-hidden="true" />
+                ENTRY PASS
+              </span>
+              <span className="font-mono text-xs text-volt mt-0.5 block">{tournament.entryFee}</span>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded bg-surface-container-low border border-outline-variant/50 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-label text-label-md text-on-surface">
+                AVAILABLE SLOTS ({remainingSlots} LEFT)
+              </span>
+              <span className="font-mono text-mono-sm text-volt tabular-nums">
+                {tournament.registeredSlots} / {tournament.maxSlots} {tournament.slotUnit}
+              </span>
+            </div>
+            <div className="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden border border-outline-variant/40">
+              <div
+                className="h-full rounded-full bg-volt transition-all duration-300"
+                style={{ width: `${fillPercent}%` }}
+              />
+            </div>
+            {tournament.registrationClosesAt && (
+              <span className="font-mono text-xs text-outline">
+                Registration Deadline: {tournament.registrationClosesAt}
+              </span>
+            )}
+          </div>
+
+          {tournament.rulesText && (
+            <div className="p-3.5 rounded bg-surface-container-lowest border border-outline-variant/50 flex flex-col gap-1">
+              <span className="font-label text-label-md text-tertiary">TOURNAMENT RULES</span>
+              <p className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
+                {tournament.rulesText}
+              </p>
+            </div>
+          )}
+
+          {tournament.eligibilityText && (
+            <div className="p-3 rounded bg-surface-container-lowest border border-outline-variant/40 text-xs font-body text-on-surface-variant">
+              <strong className="text-on-surface">Eligibility:</strong> {tournament.eligibilityText}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-outline-variant/40">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded bg-surface-container-high text-on-surface font-label text-label-md cursor-pointer"
+            >
+              Close
+            </button>
+            {(tournament.status === 'live' || tournament.status === 'completed' || tournament.standings.length > 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onViewStandings(tournament);
+                }}
+                className="px-4 py-2 rounded bg-surface-container-high border border-tertiary text-tertiary font-label text-label-md cursor-pointer"
+              >
+                View Standings
+              </button>
+            )}
+            {tournament.status !== 'completed' && (
+              <button
+                type="button"
+                disabled={closed && !alreadyJoined}
+                onClick={() => {
+                  onClose();
+                  onJoin(tournament);
+                }}
+                className="px-5 py-2 rounded bg-volt text-on-volt border-2 border-on-volt shadow-[3px_3px_0_0] shadow-magenta font-label text-label-lg cursor-pointer disabled:opacity-50"
+              >
+                {alreadyJoined ? 'Already Registered' : closed ? 'Registration Closed' : 'Register Now'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

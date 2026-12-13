@@ -6,6 +6,7 @@ import {
   calculateTeamRankings,
   canAccessSection,
   canViewRoomCredentials,
+  filterAnnouncementsForPlayer,
   generateBracketMatches,
   hasPermission,
   isRegistrationClosed,
@@ -13,6 +14,7 @@ import {
   routePathToAdminSection,
   StaffRosterMember,
   updateStaffRosterRole,
+  upsertMatchTeamScore,
   validateStaffRosterReplacement,
   validateTournamentInput,
 } from './adminLogic';
@@ -114,7 +116,7 @@ test('generateBracketMatches distributes teams evenly across groups', () => {
   assert.equal(matches[1].verifiedParticipantsOnly, true);
 });
 
-test('isRegistrationClosed auto-closes full tournaments and canViewRoomCredentials gates unverified players', () => {
+test('isRegistrationClosed auto-closes full tournaments and canViewRoomCredentials gates unverified, postponed, and pre-release players', () => {
   assert.equal(
     isRegistrationClosed({
       status: 'upcoming',
@@ -152,6 +154,108 @@ test('isRegistrationClosed auto-closes full tournaments and canViewRoomCredentia
     }),
     true
   );
+  assert.equal(
+    canViewRoomCredentials({
+      match: { roomReleased: true, verifiedParticipantsOnly: true, status: 'postponed' },
+      isParticipantVerified: true,
+      isStaffViewer: false,
+    }),
+    false
+  );
+  assert.equal(
+    canViewRoomCredentials({
+      match: {
+        roomReleased: true,
+        verifiedParticipantsOnly: true,
+        status: 'upcoming',
+        roomReleaseAtIso: '2026-12-15T15:00:00.000Z',
+      },
+      isParticipantVerified: true,
+      isStaffViewer: false,
+      nowMs: Date.parse('2026-12-15T14:55:00.000Z'),
+    }),
+    false
+  );
+  assert.equal(
+    canViewRoomCredentials({
+      match: {
+        roomReleased: true,
+        verifiedParticipantsOnly: true,
+        status: 'upcoming',
+        roomReleaseAtIso: '2026-12-15T15:00:00.000Z',
+      },
+      isParticipantVerified: true,
+      isStaffViewer: false,
+      nowMs: Date.parse('2026-12-15T15:00:00.000Z'),
+    }),
+    true
+  );
+});
+
+test('upsertMatchTeamScore calculates placement and penalty totals and updates existing teams', () => {
+  const initial = upsertMatchTeamScore([], { teamName: 'Alpha Squad', kills: 9, placementRank: 1, penaltyPts: 0 }, DEFAULT_RULES);
+  assert.equal(initial.length, 1);
+  assert.equal(initial[0].placementPts, 10);
+  assert.equal(initial[0].totalPts, 19);
+
+  const updated = upsertMatchTeamScore(
+    initial,
+    { teamName: 'Alpha Squad', kills: 11, placementRank: 2, penaltyPts: 2 },
+    DEFAULT_RULES
+  );
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].placementPts, 6);
+  assert.equal(updated[0].totalPts, 15);
+});
+
+test('filterAnnouncementsForPlayer delivers global broadcasts to all and tournament broadcasts only to participants', () => {
+  const list = filterAnnouncementsForPlayer(
+    [
+      {
+        id: 'a1',
+        title: 'Global Maintenance',
+        message: 'Server ready',
+        category: 'announcement',
+        audience: 'all',
+        published: true,
+        sentAt: '2026-12-13T10:00:00.000Z',
+        authorName: 'Owner',
+      },
+      {
+        id: 'a2',
+        title: 'Apex Lobby Alert',
+        message: 'Check in now',
+        category: 'room_credentials',
+        audience: 'tournament_participants',
+        tournamentId: 'apex-clash-series-s4',
+        published: true,
+        sentAt: '2026-12-13T10:05:00.000Z',
+        authorName: 'Owner',
+      },
+    ],
+    ['other-tournament']
+  );
+
+  assert.equal(list.length, 1);
+  assert.equal(list[0].id, 'a1');
+
+  const participantList = filterAnnouncementsForPlayer(
+    [
+      {
+        id: 'a2',
+        title: 'Apex Lobby Alert',
+        message: 'Check in now',
+        category: 'room_credentials',
+        audience: 'tournament_participants',
+        tournamentId: 'apex-clash-series-s4',
+        published: true,
+        sentAt: '2026-12-13T10:05:00.000Z',
+        authorName: 'Owner',
+      },
+    ],
+    ['apex-clash-series-s4']
+  );
+  assert.equal(participantList.length, 1);
 });
 
 test('validateTournamentInput and admin route parser handle valid and invalid inputs', () => {
@@ -180,6 +284,8 @@ test('validateTournamentInput and admin route parser handle valid and invalid in
 
   assert.equal(routePathToAdminSection('/admin/login'), 'login');
   assert.equal(routePathToAdminSection('/admin'), 'overview');
+  assert.equal(routePathToAdminSection('/admin/players-teams'), 'players_teams');
+  assert.equal(adminSectionToRoutePath('players_teams'), '/admin/players-teams');
   assert.equal(routePathToAdminSection('/admin/payments'), 'transactions');
   assert.equal(routePathToAdminSection('/admin/transactions'), 'transactions');
   assert.equal(adminSectionToRoutePath('transactions'), '/admin/payments');

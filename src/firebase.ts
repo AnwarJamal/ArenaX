@@ -1,9 +1,11 @@
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   User,
 } from 'firebase/auth';
@@ -233,6 +235,23 @@ export async function signInWithGoogleFirebase() {
   const idToken = await credential.user.getIdToken();
   return {
     user: credential.user,
+    idToken,
+  };
+}
+
+export async function signInWithGoogleRedirectFirebase(): Promise<void> {
+  await signInWithRedirect(auth, googleProvider);
+}
+
+export async function consumeGoogleRedirectResult(): Promise<{
+  user: User;
+  idToken: string;
+} | null> {
+  const result = await getRedirectResult(auth);
+  if (!result || !result.user) return null;
+  const idToken = await result.user.getIdToken();
+  return {
+    user: result.user,
     idToken,
   };
 }

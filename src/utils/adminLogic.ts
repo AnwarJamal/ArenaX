@@ -2,6 +2,7 @@ import {
   AdminRole,
   AdminSection,
   AdminTournament,
+  AnnouncementItem,
   MatchItem,
   MatchTeamScore,
   ScoringRules,
@@ -30,6 +31,7 @@ const ROLE_SECTION_ACCESS: Record<AdminRole, AdminSection[]> = {
   super_admin: [
     'overview',
     'tournaments',
+    'players_teams',
     'matches',
     'players',
     'teams',
@@ -44,6 +46,7 @@ const ROLE_SECTION_ACCESS: Record<AdminRole, AdminSection[]> = {
   tournament_manager: [
     'overview',
     'tournaments',
+    'players_teams',
     'matches',
     'players',
     'teams',
@@ -55,6 +58,7 @@ const ROLE_SECTION_ACCESS: Record<AdminRole, AdminSection[]> = {
   ],
   moderator: [
     'overview',
+    'players_teams',
     'matches',
     'players',
     'teams',
@@ -135,13 +139,21 @@ export function isRegistrationClosed(tournament: Pick<AdminTournament, 'status' 
 }
 
 export function canViewRoomCredentials(input: {
-  match: Pick<MatchItem, 'roomReleased' | 'verifiedParticipantsOnly' | 'status'>;
+  match: Pick<MatchItem, 'roomReleased' | 'verifiedParticipantsOnly' | 'status' | 'roomReleaseAtIso'>;
   isParticipantVerified: boolean;
   isStaffViewer?: boolean;
+  nowMs?: number;
 }): boolean {
   if (input.isStaffViewer) return true;
-  if (input.match.status === 'cancelled') return false;
+  if (input.match.status === 'cancelled' || input.match.status === 'postponed') return false;
   if (!input.match.roomReleased) return false;
+  if (input.match.roomReleaseAtIso) {
+    const scheduledMs = Date.parse(input.match.roomReleaseAtIso);
+    if (Number.isFinite(scheduledMs)) {
+      const now = input.nowMs ?? Date.now();
+      if (now < scheduledMs) return false;
+    }
+  }
   if (input.match.verifiedParticipantsOnly && !input.isParticipantVerified) return false;
   return true;
 }
@@ -157,6 +169,62 @@ export function computeTeamMatchTotal(
   const placementPts = rules.placementPointsByRank[placementRank] ?? 0;
   const totalPts = Math.max(0, safeKills * rules.killPoints + placementPts - safePenalty);
   return { placementPts, totalPts };
+}
+
+export function upsertMatchTeamScore(
+  teamScores: MatchTeamScore[],
+  input: {
+    teamId?: string;
+    teamName: string;
+    kills: number;
+    placementRank: number;
+    penaltyPts: number;
+  },
+  rules: ScoringRules
+): MatchTeamScore[] {
+  const cleanName = input.teamName.trim();
+  const cleanId = (input.teamId || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-')).trim();
+  const safeKills = Math.max(0, Math.floor(Number(input.kills) || 0));
+  const safeRank = Math.max(1, Math.min(64, Math.floor(Number(input.placementRank) || 1)));
+  const safePenalty = Math.max(0, Math.floor(Number(input.penaltyPts) || 0));
+  const computed = computeTeamMatchTotal(safeKills, safeRank, safePenalty, rules);
+
+  const nextRow: MatchTeamScore = {
+    teamId: cleanId || `team-${Date.now()}`,
+    teamName: cleanName,
+    kills: safeKills,
+    placementRank: safeRank,
+    placementPts: computed.placementPts,
+    penaltyPts: safePenalty,
+    totalPts: computed.totalPts,
+  };
+
+  const existingIdx = teamScores.findIndex(
+    (row) =>
+      (input.teamId && row.teamId === input.teamId) ||
+      row.teamName.trim().toLowerCase() === cleanName.toLowerCase()
+  );
+
+  if (existingIdx === -1) {
+    return [...teamScores, nextRow].sort((a, b) => a.placementRank - b.placementRank);
+  }
+  return teamScores
+    .map((row, idx) => (idx === existingIdx ? nextRow : row))
+    .sort((a, b) => a.placementRank - b.placementRank);
+}
+
+export function filterAnnouncementsForPlayer(
+  announcements: AnnouncementItem[],
+  joinedTournamentIds: string[]
+): AnnouncementItem[] {
+  const joinedSet = new Set(joinedTournamentIds.map((id) => id.trim()).filter(Boolean));
+  return announcements.filter((item) => {
+    if (!item.published) return false;
+    if (item.audience === 'tournament_participants' && item.tournamentId) {
+      return joinedSet.has(item.tournamentId);
+    }
+    return true;
+  });
 }
 
 export interface RankedLeaderboardRow {
@@ -338,6 +406,7 @@ export function routePathToAdminSection(pathname: string): AdminSection | 'login
   const map: Record<string, AdminSection> = {
     overview: 'overview',
     tournaments: 'tournaments',
+    'players-teams': 'players_teams',
     matches: 'matches',
     players: 'players',
     teams: 'teams',
@@ -356,6 +425,7 @@ export function routePathToAdminSection(pathname: string): AdminSection | 'login
 export function adminSectionToRoutePath(section: AdminSection | 'login'): string {
   if (section === 'login') return '/admin/login';
   if (section === 'overview') return '/admin';
+  if (section === 'players_teams') return '/admin/players-teams';
   if (section === 'transactions') return '/admin/payments';
   if (section === 'audit_logs') return '/admin/audit-logs';
   return `/admin/${section}`;

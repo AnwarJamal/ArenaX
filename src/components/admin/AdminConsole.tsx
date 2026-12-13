@@ -16,7 +16,7 @@ import { AdminLayout } from './AdminLayout';
 import { AdminLeaderboardsSection } from './AdminLeaderboardsSection';
 import { AdminLoginPage } from './AdminLoginPage';
 import { AdminMatchesSection } from './AdminMatchesSection';
-import { AdminOperationsSection } from './AdminOperationsSection';
+import { AdminOperationsSection, AdvancedSettingsPanel } from './AdminOperationsSection';
 import { AdminOverviewSection } from './AdminOverviewSection';
 import { AdminPaymentsSection } from './AdminPaymentsSection';
 import { AdminPlayersTeamsSection } from './AdminPlayersTeamsSection';
@@ -48,6 +48,7 @@ export function AdminConsole({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [autoOpenCreateTournament, setAutoOpenCreateTournament] = useState(false);
 
   const showFeedback = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -171,6 +172,25 @@ export function AdminConsole({
     onNavigate(adminSectionToRoutePath(section));
   };
 
+  const handleQuickAction = (
+    action: 'create_tournament' | 'announce_match' | 'publish_results'
+  ) => {
+    if (action === 'create_tournament') {
+      setAutoOpenCreateTournament(true);
+      handleSelectSection('tournaments');
+    } else if (action === 'announce_match') {
+      handleSelectSection('announcements');
+    } else if (action === 'publish_results') {
+      handleSelectSection('leaderboards');
+    }
+  };
+
+  const advancedPanelMap: Partial<Record<AdminSection, AdvancedSettingsPanel>> = {
+    reports: 'reports',
+    website: 'website',
+    audit_logs: 'audit_logs',
+  };
+
   return (
     <>
       <AdminLayout
@@ -178,6 +198,7 @@ export function AdminConsole({
         activeSection={activeSection}
         openReportsCount={snapshot?.kpis.openReports ?? 0}
         pendingPaymentsCount={snapshot?.kpis.pendingPayments ?? 0}
+        pendingApprovalsCount={snapshot?.kpis.pendingApprovals ?? 0}
         onSelectSection={handleSelectSection}
         onNavigatePublic={() => {
           void onPublicDataChanged();
@@ -186,16 +207,16 @@ export function AdminConsole({
         onLogout={handleLogout}
       >
         {errorMsg ? (
-          <div className="p-6 rounded-md bg-surface-container border border-error flex flex-col items-start gap-3">
+          <div className="p-6 rounded-lg bg-[#141720] border border-error/50 flex flex-col items-start gap-3">
             <div className="flex items-center gap-2 text-error">
               <AlertTriangle className="w-5 h-5" aria-hidden="true" />
-              <span className="font-title text-title-md">Unable to load console</span>
+              <span className="font-semibold text-base">Unable to load console</span>
             </div>
-            <p className="font-body text-body-md text-on-surface-variant">{errorMsg}</p>
+            <p className="text-sm text-slate-300">{errorMsg}</p>
             <button
               type="button"
               onClick={() => void fetchDashboard(adminToken)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded bg-volt text-on-volt font-label text-label-md cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-volt text-on-volt text-sm font-semibold cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" aria-hidden="true" />
               Retry Sync
@@ -204,8 +225,8 @@ export function AdminConsole({
         ) : !snapshot || loading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-3">
             <RefreshCw className="w-7 h-7 text-volt animate-spin" aria-hidden="true" />
-            <p className="font-mono text-mono-sm text-tertiary">
-              Syncing ArenaX Admin Command Console...
+            <p className="font-mono text-xs text-tertiary">
+              Syncing ArenaX Admin Console...
             </p>
           </div>
         ) : (
@@ -214,6 +235,7 @@ export function AdminConsole({
               <AdminOverviewSection
                 snapshot={snapshot}
                 onNavigateSection={handleSelectSection}
+                onQuickAction={handleQuickAction}
               />
             )}
 
@@ -221,6 +243,24 @@ export function AdminConsole({
               <AdminTournamentsSection
                 tournaments={snapshot.tournaments}
                 userRole={adminUser.role}
+                token={adminToken}
+                autoOpenCreate={autoOpenCreateTournament}
+                onConsumeAutoOpen={() => setAutoOpenCreateTournament(false)}
+                onRefresh={handleMutationRefresh}
+                onFeedback={showFeedback}
+              />
+            )}
+
+            {(activeSection === 'players_teams' ||
+              activeSection === 'players' ||
+              activeSection === 'teams') && (
+              <AdminPlayersTeamsSection
+                initialTab={activeSection === 'teams' ? 'teams' : 'players'}
+                players={snapshot.players}
+                teams={snapshot.teams}
+                tournaments={snapshot.tournaments}
+                userRole={adminUser.role}
+                userEmail={adminUser.email}
                 token={adminToken}
                 onRefresh={handleMutationRefresh}
                 onFeedback={showFeedback}
@@ -241,23 +281,11 @@ export function AdminConsole({
               />
             )}
 
-            {(activeSection === 'players' || activeSection === 'teams') && (
-              <AdminPlayersTeamsSection
-                mode={activeSection}
-                players={snapshot.players}
-                teams={snapshot.teams}
-                userRole={adminUser.role}
-                userEmail={adminUser.email}
-                token={adminToken}
-                onRefresh={handleMutationRefresh}
-                onFeedback={showFeedback}
-              />
-            )}
-
             {activeSection === 'leaderboards' && (
               <AdminLeaderboardsSection
                 tournaments={snapshot.tournaments}
                 matches={snapshot.matches}
+                teams={snapshot.teams}
                 scoringRules={snapshot.scoringRules}
                 scoreAuditHistory={snapshot.scoreAuditHistory}
                 publications={snapshot.leaderboardPublications}
@@ -279,22 +307,27 @@ export function AdminConsole({
               />
             )}
 
-            {(activeSection === 'reports' ||
-              activeSection === 'announcements' ||
-              activeSection === 'website' ||
+            {(activeSection === 'announcements' ||
               activeSection === 'settings' ||
+              activeSection === 'reports' ||
+              activeSection === 'website' ||
               activeSection === 'audit_logs') && (
               <AdminOperationsSection
-                section={activeSection}
+                section={activeSection === 'announcements' ? 'announcements' : 'settings'}
+                initialAdvancedPanel={advancedPanelMap[activeSection] || null}
                 reports={snapshot.reports}
                 announcements={snapshot.announcements}
                 website={snapshot.website}
                 tournaments={snapshot.tournaments}
                 settings={snapshot.settings}
                 auditLogs={snapshot.auditLogs}
+                transactions={snapshot.transactions}
+                gatewayConfig={snapshot.gatewayConfig}
+                userRole={adminUser.role}
                 currentUserEmail={adminUser.email}
                 token={adminToken}
                 onRefresh={handleMutationRefresh}
+                onGatewayUpdated={handleGatewayUpdated}
                 onFeedback={showFeedback}
               />
             )}
@@ -306,10 +339,10 @@ export function AdminConsole({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-md bg-surface-container border-2 border-volt shadow-[4px_4px_0_0] shadow-magenta flex items-center gap-2.5 max-w-sm"
+          className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg bg-[#141720] border border-volt/60 flex items-center gap-2.5 max-w-sm shadow-lg"
         >
           <CheckCircle2 className="w-5 h-5 text-volt shrink-0" aria-hidden="true" />
-          <span className="font-body text-body-md text-on-surface">{toastMsg}</span>
+          <span className="text-sm text-white">{toastMsg}</span>
         </div>
       )}
     </>
