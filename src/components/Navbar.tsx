@@ -2,14 +2,13 @@ import { Bell, Crosshair, LogOut, ShieldCheck, User, Wallet } from 'lucide-react
 import { useState } from 'react';
 import { NotificationItem, PlayerProfile } from '../data/arenaxData';
 import { ProfileBadge as ProfileBadgeType } from '../utils/badgeLogic';
-import { formatInr } from '../utils/paymentLogic';
 import { ProfileBadge } from './ProfileBadge';
 
 interface NavbarProps {
   profile: PlayerProfile | null;
   profileBadge?: ProfileBadgeType | null;
   googleEmail?: string | null;
-  walletBalanceInr?: number | null;
+  demoBalanceCredits?: number | null;
   notifications: NotificationItem[];
   brandName?: string;
   onMarkAllRead: () => void;
@@ -22,7 +21,7 @@ export function Navbar({
   profile,
   profileBadge,
   googleEmail,
-  walletBalanceInr,
+  demoBalanceCredits,
   notifications,
   brandName = 'ARENAX',
   onMarkAllRead,
@@ -83,8 +82,8 @@ export function Navbar({
             href="#wallet"
             className="font-label text-label-lg text-on-surface-variant hover:text-tertiary transition-colors duration-150 whitespace-nowrap shrink-0"
           >
-            {isSignedIn && typeof walletBalanceInr === 'number'
-              ? `Wallet (${formatInr(walletBalanceInr)})`
+            {isSignedIn && typeof demoBalanceCredits === 'number'
+              ? `Wallet (${demoBalanceCredits.toLocaleString('en-IN')} Credits)`
               : 'Wallet'}
           </a>
           <a

@@ -39,6 +39,7 @@ interface ProfileSectionProps {
   deviceId: string;
   deviceStatus: DeviceLockStatusInfo;
   wallet: UserWalletSummary | null;
+  demoBalance?: number;
   registeredMatches: RegisteredMatch[];
   transactions: PaymentTransaction[];
   manualSubmissions: ManualPaymentSubmission[];
@@ -59,6 +60,7 @@ export function ProfileSection({
   deviceId,
   deviceStatus,
   wallet,
+  demoBalance = 0,
   registeredMatches,
   transactions,
   manualSubmissions,
@@ -305,8 +307,8 @@ export function ProfileSection({
                 <span className="font-headline text-headline-md text-on-surface tabular-nums">0</span>
               </div>
               <div className="p-3 rounded bg-surface-container-low border border-outline-variant/40">
-                <span className="block font-label text-[11px] text-outline">WALLET BALANCE</span>
-                <span className="font-headline text-headline-md text-volt tabular-nums">₹0</span>
+                <span className="block font-label text-[11px] text-outline">DEMO WALLET CREDITS</span>
+                <span className="font-headline text-headline-md text-volt tabular-nums">0 Credits</span>
               </div>
               <div className="p-3 rounded bg-surface-container-low border border-outline-variant/40">
                 <span className="block font-label text-[11px] text-outline">BADGE STATUS</span>
@@ -579,9 +581,9 @@ export function ProfileSection({
                     </span>
                   </div>
                   <div className="p-3.5 rounded bg-surface-container-low border border-outline-variant/40 flex flex-col gap-1">
-                    <span className="font-label text-[11px] text-outline">WALLET BALANCE</span>
+                    <span className="font-label text-[11px] text-outline">DEMO WALLET CREDITS</span>
                     <span className="font-headline text-headline-md text-success tabular-nums">
-                      {formatInr(stats.walletBalanceInr)}
+                      {demoBalance.toLocaleString('en-IN')} Credits
                     </span>
                   </div>
                 </div>

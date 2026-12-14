@@ -127,14 +127,14 @@ export function PlayerPaymentDashboard({
         <div className="flex flex-col gap-gutter-xs">
           <div className="flex items-center gap-2">
             <span className="-rotate-1 inline-flex px-2.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label text-label-md border border-tertiary shadow-[2px_2px_0_0] shadow-tertiary">
-              PLAYER PAYMENTS
+              TOURNAMENT PASSES
             </span>
           </div>
           <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface">
-            Payment History &amp; Receipts
+            Tournament Pass Receipts &amp; Sandbox Status
           </h2>
           <p className="font-body text-body-md text-on-surface-variant">
-            Verified payment reference IDs, manual QR proof tracking, downloadable INR receipts, and refund tracking.
+            Free-entry (₹0) tournament registrations and pass confirmations. Real-money entry fees are disabled in Sandbox Mode.
           </p>
         </div>
 

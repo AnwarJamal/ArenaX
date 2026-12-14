@@ -29,4 +29,6 @@
 16. Player attempting to create `/manualPayments/sub1` with `status: "verified"` or another user's `ownerUid`, or attempting to self-approve an existing submission -> `PERMISSION_DENIED`.
 17. Player attempting to create or update `/players/{myUid}` with `{ badge: "owner", badgeVerified: true }` -> `PERMISSION_DENIED`.
 18. Non-owner Moderator or Tournament Manager attempting to grant `badge: "staff"` on `/players/{targetUid}` -> `PERMISSION_DENIED`.
-
+19. Player attempting to create `/sandboxWallets/{myUid}` with non-zero `demoBalance` or `demoRewardsBalance` or inflate their own balance -> `PERMISSION_DENIED`.
+20. Player attempting to create `/sandboxRequests/{reqId}` with `status: "approved"` or `isSimulated: false`, or modifying an already-approved/rejected request -> `PERMISSION_DENIED`.
+21. Super Admin or user attempting to write `/sandboxConfig/public` with `realMoneyDisabled: false` or `paidTournamentsDisabled: false` -> `PERMISSION_DENIED`.

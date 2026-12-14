@@ -53,12 +53,15 @@ import {
 import {
   auth,
   consumeGoogleRedirectResult,
+  cancelSandboxRequestInFirestore,
+  ensureSandboxWalletInFirestore,
   ensureUserWalletInFirestore,
   fetchPlayerBadgeFromFirestore,
   getOrCreatePersistentDeviceId,
   signInWithGoogleFirebase,
   signInWithGoogleRedirectFirebase,
   signOutFirebase,
+  submitSandboxRequestToFirestore,
   subscribeToAuthState,
   syncPlayerProfileToFirestore,
   verifyAndBindDeviceInFirestore,
@@ -71,6 +74,13 @@ import { formatInr, PaymentMethod, PaymentTransaction } from './utils/paymentLog
 import { ManualPaymentSubmission, PublicManualMerchantInfo } from './utils/manualPaymentLogic';
 import { TickerBroadcastItem } from './utils/tickerLogic';
 import { HallOfFameEntry } from './utils/hallOfFameLogic';
+import {
+  createDefaultSandboxSettings,
+  PlayerTransactionNotification,
+  SandboxPaymentSettings,
+  SandboxTransactionRequest,
+  SandboxWalletAccount,
+} from './utils/sandboxWalletLogic';
 import { UserWalletSummary, WalletLedgerEntry } from './utils/walletLogic';
 
 const STORAGE_PROFILE_KEY = 'arenax_player_profile_v1';
@@ -257,6 +267,14 @@ export default function App() {
   const [googleUser, setGoogleUser] = useState<AuthenticatedGoogleUser | null>(null);
   const [wallet, setWallet] = useState<UserWalletSummary | null>(null);
   const [walletLedger, setWalletLedger] = useState<WalletLedgerEntry[]>([]);
+  const [sandboxWallet, setSandboxWallet] = useState<SandboxWalletAccount | null>(null);
+  const [sandboxRequests, setSandboxRequests] = useState<SandboxTransactionRequest[]>([]);
+  const [sandboxSettings, setSandboxSettings] = useState<SandboxPaymentSettings>(() =>
+    createDefaultSandboxSettings()
+  );
+  const [sandboxNotifications, setSandboxNotifications] = useState<
+    PlayerTransactionNotification[]
+  >([]);
   const [walletTopUpOpen, setWalletTopUpOpen] = useState<boolean>(false);
   const [walletTopUpInitialAmount, setWalletTopUpInitialAmount] = useState<number | undefined>(
     undefined
@@ -519,6 +537,29 @@ export default function App() {
     }
   }, []);
 
+  const fetchPlayerSandboxWallet = useCallback(async (uid?: string, devId?: string) => {
+    if (!uid || !devId) return;
+    try {
+      const res = await fetch(
+        `/api/sandbox/wallet?uid=${encodeURIComponent(uid)}&deviceId=${encodeURIComponent(devId)}`
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          wallet?: SandboxWalletAccount;
+          requests?: SandboxTransactionRequest[];
+          settings?: SandboxPaymentSettings;
+          notifications?: PlayerTransactionNotification[];
+        };
+        if (data.wallet) setSandboxWallet(data.wallet);
+        if (Array.isArray(data.requests)) setSandboxRequests(data.requests);
+        if (data.settings) setSandboxSettings(data.settings);
+        if (Array.isArray(data.notifications)) setSandboxNotifications(data.notifications);
+      }
+    } catch {
+      // ignore transient sandbox wallet sync error
+    }
+  }, []);
+
   const fetchPlayerProfileBadge = useCallback(async (uid?: string, devId?: string) => {
     if (!uid || !devId) return;
     try {
@@ -647,6 +688,9 @@ export default function App() {
           setProfileBadgeInfo({ badge: null, badgeVerified: false, badgeGrantedBy: null });
           setWallet(null);
           setWalletLedger([]);
+          setSandboxWallet(null);
+          setSandboxRequests([]);
+          setSandboxNotifications([]);
           try {
             localStorage.removeItem(STORAGE_PROFILE_KEY);
           } catch {
@@ -679,6 +723,9 @@ export default function App() {
           setProfileBadgeInfo({ badge: null, badgeVerified: false, badgeGrantedBy: null });
           setWallet(null);
           setWalletLedger([]);
+          setSandboxWallet(null);
+          setSandboxRequests([]);
+          setSandboxNotifications([]);
           setAuthError(
             fsCheck.message ||
               'This device is permanently bound to a different Google account.'
@@ -715,7 +762,11 @@ export default function App() {
         void ensureUserWalletInFirestore(
           fbUser as Parameters<typeof ensureUserWalletInFirestore>[0]
         );
+        void ensureSandboxWalletInFirestore(
+          fbUser as Parameters<typeof ensureSandboxWalletInFirestore>[0]
+        );
         void fetchPlayerWallet(fbUser.uid, activeDeviceId);
+        void fetchPlayerSandboxWallet(fbUser.uid, activeDeviceId);
         void fetchPlayerProfileBadge(fbUser.uid, activeDeviceId);
 
         if (data.profile) {
@@ -750,7 +801,7 @@ export default function App() {
         return false;
       }
     },
-    [fetchPlayerProfileBadge, fetchPlayerWallet, fetchPublicSiteState]
+    [fetchPlayerProfileBadge, fetchPlayerSandboxWallet, fetchPlayerWallet, fetchPublicSiteState]
   );
 
   const pendingSessions = useRef(new Map<string, Promise<boolean>>());
@@ -799,6 +850,9 @@ export default function App() {
           setProfileBadgeInfo({ badge: null, badgeVerified: false, badgeGrantedBy: null });
           setWallet(null);
           setWalletLedger([]);
+          setSandboxWallet(null);
+          setSandboxRequests([]);
+          setSandboxNotifications([]);
           return;
         }
         void verifyGoogleAccountWithDevice(fbUser, devId);
@@ -843,11 +897,13 @@ export default function App() {
     });
     if (googleUser?.uid && deviceId && !pathname.startsWith('/admin')) {
       void fetchPlayerProfileBadge(googleUser.uid, deviceId);
+      void fetchPlayerSandboxWallet(googleUser.uid, deviceId);
     }
   }, [
     fetchPlayerPayments,
     fetchMyMatches,
     fetchPlayerProfileBadge,
+    fetchPlayerSandboxWallet,
     profile?.uid,
     profile?.squadName,
     googleUser?.uid,
@@ -1139,14 +1195,14 @@ export default function App() {
     showToast('Refund request submitted for organizer review.');
   };
 
-  const handleOpenWalletTopUp = (suggestedAmount?: number) => {
+  const handleOpenWalletTopUp = () => {
     if (!googleUser) {
       setAuthError('');
       setAuthMode('login');
       return;
     }
-    setWalletTopUpInitialAmount(suggestedAmount);
-    setWalletTopUpOpen(true);
+    document.getElementById('wallet')?.scrollIntoView({ behavior: 'smooth' });
+    showToast('Sandbox Mode active — use Manual Payment Demo in Wallet for test credits.');
   };
 
   const handleRetryPendingWalletTopup = async (entryId: string) => {
@@ -1173,6 +1229,144 @@ export default function App() {
       }
     } catch {
       showToast('Network error verifying wallet deposit.');
+    }
+  };
+
+  const handleSubmitSandboxDeposit = async (input: {
+    amount: number;
+    reference: string;
+    screenshotUrl: string;
+    screenshotLabel: string;
+    note?: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    if (!googleUser || !deviceId) {
+      return { ok: false, error: 'Sign in with Google first to submit a test deposit.' };
+    }
+    try {
+      const res = await fetch('/api/sandbox/deposit-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          uid: googleUser.uid,
+          deviceId,
+          ...input,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        request?: SandboxTransactionRequest;
+        wallet?: SandboxWalletAccount;
+        requests?: SandboxTransactionRequest[];
+        notification?: PlayerTransactionNotification;
+        notifications?: PlayerTransactionNotification[];
+      };
+      if (!res.ok) {
+        return { ok: false, error: data.error || 'Unable to submit simulated deposit request.' };
+      }
+      if (data.wallet) setSandboxWallet(data.wallet);
+      if (Array.isArray(data.requests)) setSandboxRequests(data.requests);
+      if (Array.isArray(data.notifications)) setSandboxNotifications(data.notifications);
+      if (data.request) {
+        void submitSandboxRequestToFirestore(data.request).catch(() => undefined);
+      }
+      if (data.notification?.message) showToast(data.notification.message);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Network error submitting simulated deposit request.' };
+    }
+  };
+
+  const handleSubmitSandboxWithdrawal = async (input: {
+    amount: number;
+    note?: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    if (!googleUser || !deviceId) {
+      return { ok: false, error: 'Sign in with Google first to submit a test withdrawal.' };
+    }
+    try {
+      const res = await fetch('/api/sandbox/withdrawal-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          uid: googleUser.uid,
+          deviceId,
+          ...input,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        request?: SandboxTransactionRequest;
+        wallet?: SandboxWalletAccount;
+        requests?: SandboxTransactionRequest[];
+        notification?: PlayerTransactionNotification;
+        notifications?: PlayerTransactionNotification[];
+      };
+      if (!res.ok) {
+        return { ok: false, error: data.error || 'Unable to submit simulated withdrawal request.' };
+      }
+      if (data.wallet) setSandboxWallet(data.wallet);
+      if (Array.isArray(data.requests)) setSandboxRequests(data.requests);
+      if (Array.isArray(data.notifications)) setSandboxNotifications(data.notifications);
+      if (data.request) {
+        void submitSandboxRequestToFirestore(data.request).catch(() => undefined);
+      }
+      if (data.notification?.message) showToast(data.notification.message);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Network error submitting simulated withdrawal request.' };
+    }
+  };
+
+  const handleCancelSandboxRequest = async (
+    requestId: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!googleUser || !deviceId) {
+      return { ok: false, error: 'Google sign-in is required.' };
+    }
+    try {
+      const res = await fetch(`/api/sandbox/requests/${encodeURIComponent(requestId)}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: googleUser.uid, deviceId }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        wallet?: SandboxWalletAccount;
+        requests?: SandboxTransactionRequest[];
+        notification?: PlayerTransactionNotification;
+        notifications?: PlayerTransactionNotification[];
+      };
+      if (!res.ok) {
+        const errMsg = data.error || 'Unable to cancel sandbox request.';
+        showToast(errMsg);
+        return { ok: false, error: errMsg };
+      }
+      if (data.wallet) setSandboxWallet(data.wallet);
+      if (Array.isArray(data.requests)) setSandboxRequests(data.requests);
+      if (Array.isArray(data.notifications)) setSandboxNotifications(data.notifications);
+      void cancelSandboxRequestInFirestore(requestId).catch(() => undefined);
+      if (data.notification?.message) showToast(data.notification.message);
+      return { ok: true };
+    } catch {
+      showToast('Network error cancelling sandbox request.');
+      return { ok: false, error: 'Network error cancelling sandbox request.' };
+    }
+  };
+
+  const handleMarkSandboxNotificationsRead = async () => {
+    if (!googleUser || !deviceId) return;
+    try {
+      const res = await fetch('/api/sandbox/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: googleUser.uid, deviceId }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { notifications?: PlayerTransactionNotification[] };
+        if (Array.isArray(data.notifications)) setSandboxNotifications(data.notifications);
+      }
+    } catch {
+      // ignore
     }
   };
 
@@ -1313,6 +1507,9 @@ export default function App() {
     setProfileBadgeInfo({ badge: null, badgeVerified: false, badgeGrantedBy: null });
     setWallet(null);
     setWalletLedger([]);
+    setSandboxWallet(null);
+    setSandboxRequests([]);
+    setSandboxNotifications([]);
     setWalletTopUpOpen(false);
     setAuthError('');
     try {
@@ -1377,7 +1574,7 @@ export default function App() {
   const heroHeadline = websiteCms?.heroHeadline || 'Compete for Booyah Glory in Free Fire MAX';
   const heroSubcopy =
     websiteCms?.heroSubcopy ||
-    'Daily verified Free Fire MAX Full Map and Clash Squad tournaments. Google single-device verified accounts, instant custom room codes, transparent INR (₹) event passes, and anti-cheat marshals.';
+    'Daily verified Free Fire MAX Full Map and Clash Squad tournaments. Google single-device verified accounts, instant custom room codes, free-entry brackets, and anti-cheat marshals.';
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-on-background">
@@ -1385,12 +1582,22 @@ export default function App() {
         profile={profile}
         profileBadge={profileBadgeInfo.badge}
         googleEmail={googleUser?.email || null}
-        walletBalanceInr={googleUser ? wallet?.balanceInr ?? 0 : null}
-        notifications={notifications}
+        demoBalanceCredits={googleUser ? sandboxWallet?.demoBalance ?? 0 : null}
+        notifications={[
+          ...sandboxNotifications.slice(0, 4).map((n) => ({
+            id: n.id,
+            title: n.title,
+            detail: n.message,
+            timeAgo: n.status.toUpperCase(),
+            unread: !n.read,
+          })),
+          ...notifications,
+        ]}
         brandName={websiteCms?.brandName}
-        onMarkAllRead={() =>
-          setNotifications((prev) => prev.map((item) => ({ ...item, unread: false })))
-        }
+        onMarkAllRead={() => {
+          setNotifications((prev) => prev.map((item) => ({ ...item, unread: false })));
+          void handleMarkSandboxNotificationsRead();
+        }}
         onOpenAuth={(mode) => {
           setAuthError('');
           setAuthMode(mode);
@@ -1632,7 +1839,7 @@ export default function App() {
                 Featured Tournaments
               </h2>
               <p className="font-body text-body-md text-on-surface-variant">
-                Verified sponsor-funded brackets with transparent INR (₹) event service passes or free entry.
+                Verified sponsor-funded Free Fire MAX brackets with free entry (₹0) and live lobby updates.
               </p>
             </div>
             <a
@@ -2237,6 +2444,7 @@ export default function App() {
           deviceId={deviceId}
           deviceStatus={deviceStatus}
           wallet={wallet}
+          demoBalance={sandboxWallet?.demoBalance ?? 0}
           registeredMatches={registeredMatches}
           transactions={transactions}
           manualSubmissions={manualSubmissions}
@@ -2252,18 +2460,22 @@ export default function App() {
           }}
         />
 
-        {/* ArenaX User INR Wallet & Ledger */}
+        {/* ArenaX Sandbox Demo Wallet, Manual Payment Demo & Withdrawal Demo */}
         <WalletSection
-          wallet={wallet}
-          ledger={walletLedger}
+          wallet={sandboxWallet}
+          requests={sandboxRequests}
+          settings={sandboxSettings}
+          notifications={sandboxNotifications}
           isSignedIn={Boolean(googleUser)}
           googleEmail={googleUser?.email || null}
           onOpenAuth={() => {
             setAuthError('');
             setAuthMode('login');
           }}
-          onOpenTopUp={handleOpenWalletTopUp}
-          onRetryPendingTopup={handleRetryPendingWalletTopup}
+          onSubmitDeposit={handleSubmitSandboxDeposit}
+          onSubmitWithdrawal={handleSubmitSandboxWithdrawal}
+          onCancelRequest={handleCancelSandboxRequest}
+          onMarkNotificationsRead={handleMarkSandboxNotificationsRead}
         />
 
         {/* Player Payment Dashboard (INR Receipts, Status & Refunds) */}
@@ -2287,7 +2499,7 @@ export default function App() {
               Rules &amp; FAQ
             </h2>
             <p className="font-body text-body-md text-on-surface-variant">
-              Clear match integrity standards, lobby check-in windows, and transparent INR event pass refund policies.
+              Clear match integrity standards, lobby check-in windows, and free-entry sandbox credit guidelines.
             </p>
           </div>
 
@@ -2397,9 +2609,9 @@ export default function App() {
           setAuthError('');
           setAuthMode('login');
         }}
-        onOpenTopUp={(suggestedAmount) => {
+        onOpenTopUp={() => {
           setJoinTarget(null);
-          handleOpenWalletTopUp(suggestedAmount);
+          handleOpenWalletTopUp();
         }}
         onWalletCheckoutUpdated={(nextWallet, nextLedger) => {
           setWallet(nextWallet);

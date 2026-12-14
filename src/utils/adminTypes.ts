@@ -294,6 +294,8 @@ export interface AdminDashboardSnapshot {
     totalRegistrations: number;
     totalRevenueInr: number;
     pendingPayments: number;
+    sandboxPendingDeposits?: number;
+    sandboxPendingWithdrawals?: number;
     openReports: number;
   };
   analytics: {

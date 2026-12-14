@@ -12,6 +12,7 @@ import {
   Swords,
   Trophy,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { ReactNode, useState } from 'react';
@@ -41,13 +42,14 @@ const NAV_ITEMS: {
   { id: 'matches', label: 'Match Management', icon: Swords },
   { id: 'leaderboards', label: 'Results & Leaderboard', icon: Trophy },
   { id: 'announcements', label: 'Notifications', icon: Bell },
+  { id: 'transactions', label: 'Payments & Requests', icon: Wallet },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 function resolveHighlightedNav(section: AdminSection): AdminSection {
   if (section === 'players' || section === 'teams') return 'players_teams';
+  if (section === 'transactions') return 'transactions';
   if (
-    section === 'transactions' ||
     section === 'reports' ||
     section === 'website' ||
     section === 'audit_logs'
@@ -74,7 +76,7 @@ function resolvePageTitle(section: AdminSection): string {
     case 'announcements':
       return 'Notifications';
     case 'transactions':
-      return 'Settings · Payments & Manual QR';
+      return 'Payments & Requests';
     case 'reports':
       return 'Settings · Player Reports';
     case 'website':
@@ -114,7 +116,7 @@ export function AdminLayout({
 
   const highlightedNav = resolveHighlightedNav(activeSection);
   const pageTitle = resolvePageTitle(activeSection);
-  const settingsBadgeCount = openReportsCount + pendingPaymentsCount;
+  const settingsBadgeCount = openReportsCount;
 
   const renderSidebarContent = (isMobile: boolean) => (
     <div className="flex flex-col h-full justify-between bg-[#12151D] border-r border-white/10">
@@ -161,7 +163,7 @@ export function AdminLayout({
           )}
         </div>
 
-        {/* 7-Item Sidebar Navigation */}
+        {/* Sidebar Navigation */}
         <nav aria-label="Admin sidebar navigation" className="p-2.5 flex flex-col gap-1">
           {allowedItems.map((item) => {
             const Icon = item.icon;
@@ -169,6 +171,8 @@ export function AdminLayout({
             const badgeCount =
               item.id === 'players_teams'
                 ? pendingApprovalsCount
+                : item.id === 'transactions'
+                ? pendingPaymentsCount
                 : item.id === 'settings'
                 ? settingsBadgeCount
                 : 0;

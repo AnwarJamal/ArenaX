@@ -32,7 +32,7 @@ export const SEED_TOURNAMENTS: AdminTournament[] = [
     registrationClosesAt: '2026-12-01T21:00',
     matchDateTimeIst: 'Dec 01 · 21:30 IST',
     scheduleLabel: 'Dec 01 · 21:30 IST',
-    entryFeeInr: 499,
+    entryFeeInr: 0,
     sponsorReward: 'Sponsored Trophy + Pro Gear',
     rulesText:
       'Handheld devices only. Gun attributes disabled. Mandatory screen recording for 48 hours. Zero emulators or third-party panels.',
@@ -89,7 +89,7 @@ export const SEED_TOURNAMENTS: AdminTournament[] = [
     registrationClosesAt: '2026-12-01T18:15',
     matchDateTimeIst: 'Dec 01 · 18:30 IST',
     scheduleLabel: 'Dec 01 · 18:30 IST',
-    entryFeeInr: 299,
+    entryFeeInr: 0,
     sponsorReward: 'Sponsored Pro Scrim Qualifier Spot',
     rulesText: 'Limited ammo, character skill ON, gun attributes OFF. Map veto opens 15 minutes before lobby lock.',
     eligibilityText: '18+ or verified guardian consent; India server.',
@@ -117,7 +117,7 @@ export const SEED_TOURNAMENTS: AdminTournament[] = [
     registrationClosesAt: '2026-12-02T20:30',
     matchDateTimeIst: 'Dec 02 · 21:00 IST',
     scheduleLabel: 'Dec 02 · 21:00 IST',
-    entryFeeInr: 149,
+    entryFeeInr: 0,
     sponsorReward: 'Sponsored MVP Gear Bundle',
     rulesText: 'No double vector or emulator input. Verified Free Fire MAX UID required.',
     eligibilityText: 'Verified Free Fire MAX UID required.',
@@ -201,7 +201,7 @@ export const SEED_TOURNAMENTS: AdminTournament[] = [
     registrationClosesAt: '2026-12-05T20:00',
     matchDateTimeIst: 'Dec 05 · 20:30 IST',
     scheduleLabel: 'Dec 05, 20:30 IST',
-    entryFeeInr: 199,
+    entryFeeInr: 0,
     sponsorReward: 'Pro Circuit Seed + Sponsor Kit',
     rulesText: 'BO3 Full Map format. Spectator marshals active in custom room.',
     eligibilityText: 'Verified Free Fire MAX UIDs required.',
@@ -254,7 +254,7 @@ export const SEED_WEBSITE_SETTINGS: WebsiteSettings = {
   heroBadge: 'SEASON 04 · FREE FIRE MAX',
   heroHeadline: 'Compete for Booyah Glory in Free Fire MAX',
   heroSubcopy:
-    'Daily verified Free Fire MAX Full Map and Clash Squad tournaments. Google single-device verified accounts, instant custom room credentials, anti-cheat marshals, and transparent INR event hosting.',
+    'Daily verified Free Fire MAX Full Map and Clash Squad tournaments. Free-entry competitive brackets, Google single-device verified accounts, instant custom room credentials, and virtual test credits in Sandbox Mode.',
   heroBannerUrl: '/src/assets/images/hero_arena_stage_1796130387647.jpg',
   featuredTournamentIds: ['apex-clash-series-s4', 'cyber-surge-spike-cup', 'blackout-strike-duo-open'],
   supportedGames: [
@@ -284,9 +284,9 @@ export const SEED_WEBSITE_SETTINGS: WebsiteSettings = {
     },
     {
       id: 'faq-payouts',
-      question: 'How do registration fees and refunds work?',
+      question: 'How do Free-Entry tournaments and Sandbox Wallet credits work?',
       answer:
-        'Paid brackets charge a transparent fixed event service fee in INR (₹) for server hosting and marshal operations — never player-funded wagering pools. Full refunds are issued if a tournament is cancelled or requested at least 2 hours before lobby lock.',
+        'All tournaments are 100% Free Entry (₹0). Wallet deposits and withdrawals run strictly in Sandbox Mode using virtual test credits with zero monetary value — real-money payments and cash withdrawals are disabled.',
     },
   ],
   ads: [],

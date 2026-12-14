@@ -3,7 +3,6 @@ import {
   Bell,
   CheckCircle2,
   ChevronDown,
-  CreditCard,
   Flag,
   Globe,
   Plus,
@@ -28,10 +27,8 @@ import {
   ReportStatus,
   WebsiteSettings,
 } from '../../utils/adminTypes';
-import { GatewayConfig, PaymentTransaction } from '../../utils/paymentLogic';
-import { AdminPaymentsSection } from './AdminPaymentsSection';
 
-export type AdvancedSettingsPanel = 'payments' | 'reports' | 'website' | 'audit_logs';
+export type AdvancedSettingsPanel = 'reports' | 'website' | 'audit_logs';
 
 interface AdminOperationsSectionProps {
   section: 'reports' | 'announcements' | 'website' | 'settings' | 'audit_logs';
@@ -42,13 +39,10 @@ interface AdminOperationsSectionProps {
   tournaments: AdminTournament[];
   settings: AdminSettingsState;
   auditLogs: AuditLogEntry[];
-  transactions?: PaymentTransaction[];
-  gatewayConfig?: GatewayConfig | null;
   userRole?: AdminRole;
   currentUserEmail?: string;
   token: string;
   onRefresh: () => Promise<void>;
-  onGatewayUpdated?: (cfg: GatewayConfig) => void;
   onFeedback: (msg: string) => void;
 }
 
@@ -61,13 +55,10 @@ export function AdminOperationsSection({
   tournaments,
   settings,
   auditLogs,
-  transactions = [],
-  gatewayConfig = null,
   userRole = 'super_admin',
   currentUserEmail = '',
   token,
   onRefresh,
-  onGatewayUpdated,
   onFeedback,
 }: AdminOperationsSectionProps) {
   // Announcements state
@@ -108,7 +99,6 @@ export function AdminOperationsSection({
     }
   }, [initialAdvancedPanel]);
 
-  const canManagePayments = hasPermission(userRole, 'manage_payments');
   const canManageReports = hasPermission(userRole, 'manage_reports');
   const canManageWebsite = hasPermission(userRole, 'manage_website');
   const canViewAuditLogs = hasPermission(userRole, 'view_audit_logs');
@@ -701,16 +691,9 @@ export function AdminOperationsSection({
     id: AdvancedSettingsPanel;
     title: string;
     subtitle: string;
-    icon: typeof CreditCard;
+    icon: typeof Flag;
     visible: boolean;
   }[] = [
-    {
-      id: 'payments',
-      title: 'Payments & Manual UPI QR Verification',
-      subtitle: 'Approve/reject UTR payment proofs, manage merchant QR config & refunds',
-      icon: CreditCard,
-      visible: canManagePayments,
-    },
     {
       id: 'reports',
       title: `Player Reports & Ban Appeals (${reports.length})`,
@@ -926,16 +909,6 @@ export function AdminOperationsSection({
 
                 {isOpen && (
                   <div className="p-4 border-t border-white/10">
-                    {panel.id === 'payments' && (
-                      <AdminPaymentsSection
-                        transactions={transactions}
-                        gatewayConfig={gatewayConfig}
-                        token={token}
-                        onRefresh={onRefresh}
-                        onGatewayUpdated={onGatewayUpdated || (() => undefined)}
-                        onFeedback={onFeedback}
-                      />
-                    )}
                     {panel.id === 'reports' && renderReportsPanel()}
                     {panel.id === 'website' && renderWebsiteCmsPanel()}
                     {panel.id === 'audit_logs' && renderAuditLogsPanel()}

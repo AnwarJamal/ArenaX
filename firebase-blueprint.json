@@ -670,6 +670,181 @@
         }
       },
       "required": ["id", "ownerUid", "tournamentId", "transactionRef", "normalizedRef", "submittedAmountInr", "proofImageUrl", "status", "createdAt", "updatedAt"]
+    },
+    "SandboxWalletAccount": {
+      "title": "SandboxWalletAccount",
+      "description": "Virtual test credits wallet (zero real-money value) bound to a verified Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "demoBalance": {
+          "type": "integer"
+        },
+        "demoRewardsBalance": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "demoBalance", "demoRewardsBalance", "createdAt", "updatedAt"]
+    },
+    "SandboxPaymentRequest": {
+      "title": "SandboxPaymentRequest",
+      "description": "Simulated deposit or withdrawal request in Sandbox Mode using virtual test credits only.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "txId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["deposit", "withdrawal"]
+        },
+        "userUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "screenshotUrl": {
+          "type": "string",
+          "maxLength": 800000
+        },
+        "screenshotLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "cancelled"]
+        },
+        "adminVerificationStatus": {
+          "type": "string",
+          "enum": ["awaiting_review", "verified", "declined", "cancelled_by_user", "cancelled_by_admin"]
+        },
+        "adminRemark": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "reviewedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "balanceBefore": {
+          "type": "integer"
+        },
+        "balanceAfter": {
+          "type": "integer"
+        },
+        "isSimulated": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "txId", "kind", "userUid", "amount", "reference", "status", "adminVerificationStatus", "isSimulated", "createdAt", "updatedAt"]
+    },
+    "SandboxPaymentSettings": {
+      "title": "SandboxPaymentSettings",
+      "description": "Sandbox safety configuration keeping real-money payments, paid tournaments, and cash withdrawals disabled.",
+      "type": "object",
+      "properties": {
+        "sandboxMode": {
+          "type": "boolean"
+        },
+        "realMoneyDisabled": {
+          "type": "boolean"
+        },
+        "paidTournamentsDisabled": {
+          "type": "boolean"
+        },
+        "cashWithdrawalsDisabled": {
+          "type": "boolean"
+        },
+        "paymentGatewayDisabled": {
+          "type": "boolean"
+        },
+        "depositsEnabled": {
+          "type": "boolean"
+        },
+        "withdrawalsEnabled": {
+          "type": "boolean"
+        },
+        "minDepositCredits": {
+          "type": "integer"
+        },
+        "maxDepositCredits": {
+          "type": "integer"
+        },
+        "minWithdrawalCredits": {
+          "type": "integer"
+        },
+        "maxWithdrawalCredits": {
+          "type": "integer"
+        },
+        "depositRewardBonusPercent": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sandboxMode", "realMoneyDisabled", "paidTournamentsDisabled", "cashWithdrawalsDisabled", "paymentGatewayDisabled", "depositsEnabled", "withdrawalsEnabled", "updatedAt"]
     }
   },
   "firestore": {
@@ -736,6 +911,18 @@
     "/manualPayments/{submissionId}": {
       "schema": { "$ref": "#/entities/ManualPaymentSubmission" },
       "description": "Manual UPI QR payment proof submissions; players create pending proofs, Super Admins approve or reject."
+    },
+    "/sandboxWallets/{walletUid}": {
+      "schema": { "$ref": "#/entities/SandboxWalletAccount" },
+      "description": "Virtual test credits wallet per player; owner initializes with zero balance, Super Admin updates atomically on approved requests."
+    },
+    "/sandboxRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SandboxPaymentRequest" },
+      "description": "Simulated deposit and withdrawal requests; owner creates pending or cancels pending, Super Admin approves/rejects."
+    },
+    "/sandboxConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SandboxPaymentSettings" },
+      "description": "Sandbox safety flags and test credit limits; writable only by Super Admin with real-money flags forced disabled."
     }
   }
 }

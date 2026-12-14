@@ -609,7 +609,7 @@ export function PaymentCheckoutModal({
               <span className="font-label text-label-md text-tertiary">{tournament.gameLabel}</span>
               <span className="inline-flex items-center gap-1 font-mono text-mono-sm text-success">
                 <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                Razorpay Hosted Checkout
+                {breakdown.isFreeEntry ? 'Free Entry · Sandbox Mode' : 'ArenaX Verified Pass'}
               </span>
             </div>
             <h3 id="checkout-modal-title" className="font-headline text-headline-md text-on-surface">
@@ -716,7 +716,9 @@ export function PaymentCheckoutModal({
               </div>
 
               <div className="p-3.5 rounded bg-surface-container-lowest border-2 border-primary-container/70 flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-volt">FEE BREAKDOWN (INR ₹)</span>
+                <span className="font-label text-label-md text-volt">
+                  {breakdown.isFreeEntry ? 'SANDBOX PASS BREAKDOWN (FREE)' : 'FEE BREAKDOWN (INR ₹)'}
+                </span>
                 <div className="flex justify-between text-body-md text-on-surface-variant">
                   <span>Event Service Fee</span>
                   <span className="font-mono tabular-nums">{formatInr(breakdown.baseFeeInr)}</span>

@@ -110,6 +110,24 @@ import {
   ArenaXFileStore,
   PersistedPlayerProfileRecord,
 } from './src/server/persistentStore';
+import {
+  applySandboxRequestDecision,
+  buildSandboxTransactionsCsv,
+  buildTransactionNotification,
+  computeSandboxAdminStats,
+  createDefaultSandboxSettings,
+  createEmptySandboxWallet,
+  DUMMY_SCREENSHOT_PRESETS,
+  filterSandboxRequests,
+  generateUniqueSandboxTxId,
+  PlayerTransactionNotification,
+  SandboxAuditLogEntry,
+  SandboxPaymentSettings,
+  SandboxTransactionRequest,
+  SandboxWalletAccount,
+  validateSandboxDepositInput,
+  validateSandboxWithdrawalInput,
+} from './src/utils/sandboxWalletLogic';
 
 dotenv.config();
 
@@ -380,6 +398,50 @@ let manualMerchantConfig: ManualMerchantConfig = createDefaultManualMerchantConf
 let manualPayments: ManualPaymentSubmission[] = [];
 let manualVerificationLogs: ManualVerificationAuditEntry[] = [];
 
+// Sandbox-mode Virtual Test Credits Wallet & Request Center (no real money)
+const sandboxWallets = new Map<string, SandboxWalletAccount>();
+let sandboxRequests: SandboxTransactionRequest[] = [];
+let sandboxSettings: SandboxPaymentSettings = createDefaultSandboxSettings();
+let sandboxAuditLogs: SandboxAuditLogEntry[] = [];
+const playerNotificationsByUid = new Map<string, PlayerTransactionNotification[]>();
+
+function getOrCreateSandboxWallet(uid: string, email = '', displayName = 'ArenaX Player'): SandboxWalletAccount {
+  const existing = sandboxWallets.get(uid);
+  if (existing) {
+    if ((email && !existing.email) || (displayName && existing.displayName === 'ArenaX Player')) {
+      const updated = {
+        ...existing,
+        email: existing.email || email,
+        displayName: existing.displayName === 'ArenaX Player' && displayName ? displayName : existing.displayName,
+      };
+      sandboxWallets.set(uid, updated);
+      return updated;
+    }
+    return existing;
+  }
+  const created = createEmptySandboxWallet(uid, email, displayName);
+  sandboxWallets.set(uid, created);
+  return created;
+}
+
+function pushPlayerNotification(userUid: string, notification: PlayerTransactionNotification) {
+  const list = playerNotificationsByUid.get(userUid) || [];
+  list.unshift(notification);
+  if (list.length > 100) list.length = 100;
+  playerNotificationsByUid.set(userUid, list);
+}
+
+function recordSandboxAudit(entry: Omit<SandboxAuditLogEntry, 'id' | 'createdAt'>) {
+  sandboxAuditLogs.unshift({
+    id: `sbxaud-${crypto.randomBytes(4).toString('hex')}`,
+    ...entry,
+    createdAt: new Date().toISOString(),
+  });
+  if (sandboxAuditLogs.length > 500) {
+    sandboxAuditLogs.length = 500;
+  }
+}
+
 function hydratePersistentState() {
   const hydrated = persistentStore.load({
     claimedAdminCredential,
@@ -406,6 +468,11 @@ function hydratePersistentState() {
     accountDevices: Object.fromEntries(accountDevices.entries()),
     playerProfilesByUid: Object.fromEntries(playerProfilesByUid.entries()),
     tickerBroadcasts,
+    sandboxWallets: Object.fromEntries(sandboxWallets.entries()),
+    sandboxRequests,
+    sandboxSettings,
+    sandboxAuditLogs,
+    playerNotificationsByUid: Object.fromEntries(playerNotificationsByUid.entries()),
   });
 
   claimedAdminCredential = hydrated.claimedAdminCredential;
@@ -422,11 +489,20 @@ function hydratePersistentState() {
   websiteSettings = hydrated.websiteSettings;
   adminSettings = hydrated.adminSettings;
   auditLogs = hydrated.auditLogs;
-  gatewayConfig = hydrated.gatewayConfig;
-  manualMerchantConfig = hydrated.manualMerchantConfig;
+  gatewayConfig = {
+    ...hydrated.gatewayConfig,
+    mode: 'sandbox',
+  };
+  manualMerchantConfig = {
+    ...hydrated.manualMerchantConfig,
+    enabled: false,
+  };
   manualPayments = hydrated.manualPayments;
   manualVerificationLogs = hydrated.manualVerificationLogs;
   tickerBroadcasts = hydrated.tickerBroadcasts;
+  sandboxRequests = hydrated.sandboxRequests || [];
+  sandboxSettings = hydrated.sandboxSettings || createDefaultSandboxSettings();
+  sandboxAuditLogs = hydrated.sandboxAuditLogs || [];
 
   userWallets.clear();
   for (const [k, v] of Object.entries(hydrated.userWallets)) userWallets.set(k, v);
@@ -438,6 +514,12 @@ function hydratePersistentState() {
   for (const [k, v] of Object.entries(hydrated.accountDevices)) accountDevices.set(k, v);
   playerProfilesByUid.clear();
   for (const [k, v] of Object.entries(hydrated.playerProfilesByUid)) playerProfilesByUid.set(k, v);
+  sandboxWallets.clear();
+  for (const [k, v] of Object.entries(hydrated.sandboxWallets || {})) sandboxWallets.set(k, v);
+  playerNotificationsByUid.clear();
+  for (const [k, v] of Object.entries(hydrated.playerNotificationsByUid || {})) {
+    playerNotificationsByUid.set(k, v);
+  }
 
   persistentStore.bindSnapshotProvider(() => ({
     claimedAdminCredential,
@@ -464,6 +546,11 @@ function hydratePersistentState() {
     accountDevices: Object.fromEntries(accountDevices.entries()),
     playerProfilesByUid: Object.fromEntries(playerProfilesByUid.entries()),
     tickerBroadcasts,
+    sandboxWallets: Object.fromEntries(sandboxWallets.entries()),
+    sandboxRequests,
+    sandboxSettings,
+    sandboxAuditLogs,
+    playerNotificationsByUid: Object.fromEntries(playerNotificationsByUid.entries()),
   }));
 }
 
@@ -1306,18 +1393,22 @@ async function startServer() {
 
   app.get('/api/payments/gateway-info', (_req, res) => {
     res.json({
-      provider: gatewayConfig.provider,
-      mode: gatewayConfig.mode,
-      hostedCheckoutOnly: gatewayConfig.hostedCheckoutOnly,
+      provider: 'Sandbox Virtual Credits',
+      mode: 'sandbox',
+      sandboxMode: true,
+      realMoneyDisabled: true,
+      paidTournamentsDisabled: true,
+      cashWithdrawalsDisabled: true,
+      paymentGatewayDisabled: true,
+      hostedCheckoutOnly: true,
       enabledMethods: gatewayConfig.enabledMethods,
-      currency: 'INR',
-      razorpayKeyIdMasked: process.env.RAZORPAY_KEY_ID
-        ? `${process.env.RAZORPAY_KEY_ID.slice(0, 8)}****`
-        : 'rzp_test_ARENAX****',
-      liveCredentialsConfigured: Boolean(
-        process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET
-      ),
-      manualMerchant: toPublicManualMerchantInfo(manualMerchantConfig),
+      currency: 'CREDITS',
+      razorpayKeyIdMasked: 'DISABLED_IN_SANDBOX',
+      liveCredentialsConfigured: false,
+      manualMerchant: {
+        ...toPublicManualMerchantInfo(manualMerchantConfig),
+        enabled: false,
+      },
     });
   });
 
@@ -1455,39 +1546,19 @@ async function startServer() {
       return;
     }
 
-    pendingOrders.set(orderId, {
-      orderId,
-      tournamentId,
-      squadName,
-      captainIgn,
-      playerUid,
-      ownerUid: googleUid || undefined,
-      ageCategory,
-      guardianName,
-      breakdown,
-      hmacNonce,
-      createdAt,
-    });
-
-    const orderSignature = crypto
-      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET || SESSION_SECRET)
-      .update(`${orderId}|${breakdown.totalPayableInr}|${hmacNonce}`)
-      .digest('hex');
-
-    res.json({
-      freeEntryConfirmed: false,
-      orderId,
-      orderSignature,
-      currency: 'INR',
-      amountInr: breakdown.totalPayableInr,
-      breakdown,
-      gateway: gatewayConfig.mode === 'live' ? 'razorpay_live' : 'razorpay_sandbox',
-      hostedCheckoutSessionUrl: `/hosted-checkout/${orderId}`,
-      upiIntentUri: `upi://pay?pa=arenax.events@okaxis&pn=ArenaX%20Esports&am=${breakdown.totalPayableInr}&cu=INR&tn=${orderId}`,
+    res.status(403).json({
+      error:
+        'Paid tournament entry and real-money checkout are disabled in Sandbox Mode. Join Free Entry tournaments instead.',
     });
   });
 
-  app.post('/api/payments/verify', (req, res) => {
+  app.post('/api/payments/verify', (_req, res) => {
+    res.status(403).json({
+      error: 'Real-money payment gateway checkout is disabled in Sandbox Mode.',
+    });
+  });
+
+  app.post('/api/payments/_legacy_verify_disabled', (req, res) => {
     const body = req.body as {
       orderId?: string;
       orderSignature?: string;
@@ -1719,15 +1790,14 @@ async function startServer() {
     });
   });
 
-  app.post('/api/payments/manual/submit', (req, res) => {
-    const publicMerchant = toPublicManualMerchantInfo(manualMerchantConfig);
-    if (!publicMerchant.enabled) {
-      res.status(403).json({
-        error:
-          'Manual QR payments are currently disabled until an eligible verified adult administrator configures a verified merchant account.',
-      });
-      return;
-    }
+  app.post('/api/payments/manual/submit', (_req, res) => {
+    res.status(403).json({
+      error:
+        'Real-money tournament QR payments are disabled in Sandbox Mode. Use the Player Wallet Manual Payment Demo with virtual test credits.',
+    });
+  });
+
+  app.post('/api/payments/manual/_legacy_submit_disabled', (req, res) => {
 
     const body = req.body as {
       tournamentId?: string;
@@ -1969,7 +2039,14 @@ async function startServer() {
     res.json({ wallet, ledger });
   });
 
-  app.post('/api/wallet/create-topup', (req, res) => {
+  app.post('/api/wallet/create-topup', (_req, res) => {
+    res.status(403).json({
+      error:
+        'Real-money wallet top-ups are disabled in Sandbox Mode. Submit a simulated deposit request in the Player Wallet instead.',
+    });
+  });
+
+  app.post('/api/wallet/_legacy_create_topup_disabled', (req, res) => {
     const body = req.body as {
       uid?: string;
       deviceId?: string;
@@ -2024,7 +2101,13 @@ async function startServer() {
     });
   });
 
-  app.post('/api/wallet/verify-topup', (req, res) => {
+  app.post('/api/wallet/verify-topup', (_req, res) => {
+    res.status(403).json({
+      error: 'Real-money wallet top-ups are disabled in Sandbox Mode.',
+    });
+  });
+
+  app.post('/api/wallet/_legacy_verify_topup_disabled', (req, res) => {
     const body = req.body as {
       orderId?: string;
       orderSignature?: string;
@@ -2163,7 +2246,13 @@ async function startServer() {
     res.json({ wallet, entry, ledger: list });
   });
 
-  app.post('/api/payments/wallet-pay', (req, res) => {
+  app.post('/api/payments/wallet-pay', (_req, res) => {
+    res.status(403).json({
+      error: 'Paid tournament entries via wallet are disabled in Sandbox Mode. All tournaments are Free Entry.',
+    });
+  });
+
+  app.post('/api/payments/_legacy_wallet_pay_disabled', (req, res) => {
     const body = req.body as {
       tournamentId?: string;
       squadName?: string;
@@ -2552,10 +2641,18 @@ async function startServer() {
         completedMatches: matches.filter((m) => m.status === 'completed').length,
         pendingApprovals:
           players.filter((p) => p.verificationStatus === 'pending' || !p.registrationApproved).length +
-          manualPayments.filter((m) => m.status === 'pending').length,
+          sandboxRequests.filter((r) => r.status === 'pending').length,
         totalRegistrations,
         totalRevenueInr: canViewFinancials ? totalRevenueInr : 0,
-        pendingPayments: canViewFinancials ? pendingTxs.length : 0,
+        pendingPayments: canViewFinancials
+          ? sandboxRequests.filter((r) => r.status === 'pending').length + pendingTxs.length
+          : 0,
+        sandboxPendingDeposits: canViewFinancials
+          ? sandboxRequests.filter((r) => r.kind === 'deposit' && r.status === 'pending').length
+          : 0,
+        sandboxPendingWithdrawals: canViewFinancials
+          ? sandboxRequests.filter((r) => r.kind === 'withdrawal' && r.status === 'pending').length
+          : 0,
         openReports: reports.filter((r) => r.status === 'open' || r.status === 'under_review').length,
       },
       analytics: {
@@ -2590,11 +2687,18 @@ async function startServer() {
     requireAdminRole('manage_tournaments'),
     (req: AuthedRequest, res) => {
       const body = req.body as Partial<AdminTournament>;
+      const requestedFee = Math.max(0, Math.round(Number(body.entryFeeInr || 0)));
+      if (requestedFee > 0) {
+        res.status(400).json({
+          error: 'Paid tournament entry fees are disabled in Sandbox Mode. Set entry fee to ₹0 (Free Entry).',
+        });
+        return;
+      }
       const check = validateTournamentInput({
         title: String(body.title || ''),
         maxSlots: Number(body.maxSlots || 0),
         maxPlayers: Number(body.maxPlayers || 0),
-        entryFeeInr: Number(body.entryFeeInr || 0),
+        entryFeeInr: 0,
         matchDateTimeIst: String(body.matchDateTimeIst || ''),
         sponsorReward: String(body.sponsorReward || ''),
       });
@@ -2701,6 +2805,12 @@ async function startServer() {
         body.entryFeeInr !== undefined
           ? Math.max(0, Math.round(Number(body.entryFeeInr)))
           : existing.entryFeeInr;
+      if (nextFee > 0) {
+        res.status(400).json({
+          error: 'Paid tournament entry fees are disabled in Sandbox Mode. Keep entry fee at ₹0 (Free Entry).',
+        });
+        return;
+      }
       const nextDateIst =
         body.matchDateTimeIst !== undefined
           ? String(body.matchDateTimeIst).trim()
@@ -3674,13 +3784,9 @@ async function startServer() {
     requireAdminRole('manage_gateway'),
     (req: AuthedRequest, res) => {
       const body = req.body as Partial<GatewayConfig>;
-      if (
-        body.mode === 'live' &&
-        !(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)
-      ) {
-        res.status(400).json({
-          error:
-            'Live Razorpay mode requires RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET configured in server secrets.',
+      if (body.mode === 'live') {
+        res.status(403).json({
+          error: 'Live payment gateway activation is permanently disabled in Sandbox Mode.',
         });
         return;
       }
@@ -3693,7 +3799,7 @@ async function startServer() {
 
       gatewayConfig = {
         ...gatewayConfig,
-        mode: body.mode === 'live' ? 'live' : 'sandbox',
+        mode: 'sandbox',
         businessEntityName:
           typeof body.businessEntityName === 'string' && body.businessEntityName.trim()
             ? body.businessEntityName.trim()
@@ -3780,6 +3886,13 @@ async function startServer() {
     requireAdminRole('manage_gateway'),
     (req: AuthedRequest, res) => {
       const body = req.body as Partial<ManualMerchantConfig>;
+      if (body.enabled === true) {
+        res.status(403).json({
+          error:
+            'Real-money merchant QR collection is permanently disabled in Sandbox Mode. Use Sandbox Payment Requests instead.',
+        });
+        return;
+      }
       const nextCfg: ManualMerchantConfig = {
         enabled: body.enabled !== undefined ? Boolean(body.enabled) : manualMerchantConfig.enabled,
         merchantName:
@@ -4097,6 +4210,546 @@ async function startServer() {
           submissionId
         ),
       });
+    }
+  );
+
+  // ==========================================================
+  // SANDBOX PLAYER WALLET, DEPOSIT & WITHDRAWAL DEMO ROUTES
+  // ==========================================================
+  app.get('/api/sandbox/wallet', (req, res) => {
+    const uid = String(req.query.uid || '').trim();
+    const deviceId = String(req.query.deviceId || '').trim();
+    const check = verifyWalletIdentityBinding(uid, deviceId);
+    if (!check.ok) {
+      res.status(401).json({ error: check.error });
+      return;
+    }
+    const profile = playerProfilesByUid.get(uid);
+    const wallet = getOrCreateSandboxWallet(uid, check.email || profile?.email || '', profile?.ign || 'ArenaX Player');
+    const requests = sandboxRequests.filter((r) => r.userUid === uid);
+    const notifications = playerNotificationsByUid.get(uid) || [];
+    res.json({
+      wallet,
+      requests,
+      settings: sandboxSettings,
+      notifications,
+    });
+  });
+
+  app.post('/api/sandbox/deposit-request', (req, res) => {
+    const body = req.body as {
+      uid?: string;
+      deviceId?: string;
+      amount?: number;
+      reference?: string;
+      screenshotUrl?: string;
+      screenshotLabel?: string;
+      note?: string;
+    };
+    const uid = String(body.uid || '').trim();
+    const deviceId = String(body.deviceId || '').trim();
+    const check = verifyWalletIdentityBinding(uid, deviceId);
+    if (!check.ok) {
+      res.status(401).json({ error: check.error });
+      return;
+    }
+
+    const profile = playerProfilesByUid.get(uid);
+    const wallet = getOrCreateSandboxWallet(uid, check.email || profile?.email || '', profile?.ign || 'ArenaX Player');
+    const validation = validateSandboxDepositInput({
+      amount: Number(body.amount),
+      reference: String(body.reference || ''),
+      screenshotUrl: String(body.screenshotUrl || ''),
+      settings: sandboxSettings,
+      existingRequests: sandboxRequests,
+    });
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const existingIds = new Set(sandboxRequests.map((r) => r.txId));
+    const txId = generateUniqueSandboxTxId('deposit', existingIds);
+    const created: SandboxTransactionRequest = {
+      id: `sbx-${crypto.randomBytes(4).toString('hex')}`,
+      txId,
+      kind: 'deposit',
+      userUid: uid,
+      userEmail: wallet.email,
+      userName: wallet.displayName,
+      amount: validation.amount,
+      reference: validation.reference,
+      screenshotUrl: String(body.screenshotUrl || '').trim().slice(0, 800000),
+      screenshotLabel: String(body.screenshotLabel || 'Dummy Payment Screenshot').trim().slice(0, 120),
+      note: String(body.note || '').trim().slice(0, 240),
+      status: 'pending',
+      adminVerificationStatus: 'awaiting_review',
+      adminRemark: '',
+      reviewedBy: null,
+      reviewedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      balanceBefore: wallet.demoBalance,
+      balanceAfter: null,
+      isSimulated: true,
+    };
+
+    sandboxRequests.unshift(created);
+    const notification = buildTransactionNotification({ request: created, nowIso: now });
+    pushPlayerNotification(uid, notification);
+    recordSandboxAudit({
+      actorUid: uid,
+      actorEmail: wallet.email,
+      actorRole: 'player',
+      action: 'SUBMIT_SANDBOX_DEPOSIT',
+      targetType: 'deposit_request',
+      targetId: created.txId,
+      detail: `Submitted ${created.amount} demo credits deposit (${created.reference})`,
+    });
+
+    res.status(201).json({
+      request: created,
+      wallet,
+      requests: sandboxRequests.filter((r) => r.userUid === uid),
+      notification,
+      notifications: playerNotificationsByUid.get(uid) || [],
+    });
+  });
+
+  app.post('/api/sandbox/withdrawal-request', (req, res) => {
+    const body = req.body as {
+      uid?: string;
+      deviceId?: string;
+      amount?: number;
+      note?: string;
+    };
+    const uid = String(body.uid || '').trim();
+    const deviceId = String(body.deviceId || '').trim();
+    const check = verifyWalletIdentityBinding(uid, deviceId);
+    if (!check.ok) {
+      res.status(401).json({ error: check.error });
+      return;
+    }
+
+    const profile = playerProfilesByUid.get(uid);
+    const wallet = getOrCreateSandboxWallet(uid, check.email || profile?.email || '', profile?.ign || 'ArenaX Player');
+    const validation = validateSandboxWithdrawalInput({
+      amount: Number(body.amount),
+      wallet,
+      settings: sandboxSettings,
+      existingRequests: sandboxRequests,
+      note: String(body.note || ''),
+    });
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const existingIds = new Set(sandboxRequests.map((r) => r.txId));
+    const txId = generateUniqueSandboxTxId('withdrawal', existingIds);
+    const created: SandboxTransactionRequest = {
+      id: `sbx-${crypto.randomBytes(4).toString('hex')}`,
+      txId,
+      kind: 'withdrawal',
+      userUid: uid,
+      userEmail: wallet.email,
+      userName: wallet.displayName,
+      amount: validation.amount,
+      reference: validation.reference,
+      screenshotUrl: '',
+      screenshotLabel: '',
+      note: String(body.note || 'Simulated sandbox withdrawal request').trim().slice(0, 240),
+      status: 'pending',
+      adminVerificationStatus: 'awaiting_review',
+      adminRemark: '',
+      reviewedBy: null,
+      reviewedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      balanceBefore: wallet.demoBalance,
+      balanceAfter: null,
+      isSimulated: true,
+    };
+
+    sandboxRequests.unshift(created);
+    const notification = buildTransactionNotification({ request: created, nowIso: now });
+    pushPlayerNotification(uid, notification);
+    recordSandboxAudit({
+      actorUid: uid,
+      actorEmail: wallet.email,
+      actorRole: 'player',
+      action: 'SUBMIT_SANDBOX_WITHDRAWAL',
+      targetType: 'withdrawal_request',
+      targetId: created.txId,
+      detail: `Requested ${created.amount} demo credits withdrawal (Available: ${wallet.demoBalance})`,
+    });
+
+    res.status(201).json({
+      request: created,
+      wallet,
+      requests: sandboxRequests.filter((r) => r.userUid === uid),
+      notification,
+      notifications: playerNotificationsByUid.get(uid) || [],
+    });
+  });
+
+  app.post('/api/sandbox/requests/:requestId/cancel', (req, res) => {
+    const body = req.body as { uid?: string; deviceId?: string };
+    const uid = String(body.uid || '').trim();
+    const deviceId = String(body.deviceId || '').trim();
+    const check = verifyWalletIdentityBinding(uid, deviceId);
+    if (!check.ok) {
+      res.status(401).json({ error: check.error });
+      return;
+    }
+    const idx = sandboxRequests.findIndex((r) => r.id === req.params.requestId);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Sandbox request not found.' });
+      return;
+    }
+    const target = sandboxRequests[idx];
+    if (target.userUid !== uid) {
+      res.status(403).json({ error: 'You can only cancel your own pending sandbox requests.' });
+      return;
+    }
+    const wallet = getOrCreateSandboxWallet(uid, target.userEmail, target.userName);
+    const result = applySandboxRequestDecision({
+      request: target,
+      wallet,
+      action: 'cancel',
+      actorEmail: check.email || wallet.email,
+      actorIsAdmin: false,
+      settings: sandboxSettings,
+    });
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    sandboxRequests[idx] = result.updatedRequest;
+    const notification = buildTransactionNotification({ request: result.updatedRequest });
+    pushPlayerNotification(uid, notification);
+    recordSandboxAudit({
+      actorUid: uid,
+      actorEmail: wallet.email,
+      actorRole: 'player',
+      action: 'CANCEL_SANDBOX_REQUEST',
+      targetType: target.kind === 'deposit' ? 'deposit_request' : 'withdrawal_request',
+      targetId: target.txId,
+      detail: `Player cancelled ${target.kind} request (${target.amount} demo credits)`,
+    });
+
+    res.json({
+      request: result.updatedRequest,
+      wallet,
+      requests: sandboxRequests.filter((r) => r.userUid === uid),
+      notification,
+      notifications: playerNotificationsByUid.get(uid) || [],
+    });
+  });
+
+  app.post('/api/sandbox/notifications/read', (req, res) => {
+    const body = req.body as { uid?: string; deviceId?: string };
+    const uid = String(body.uid || '').trim();
+    const deviceId = String(body.deviceId || '').trim();
+    const check = verifyWalletIdentityBinding(uid, deviceId);
+    if (!check.ok) {
+      res.status(401).json({ error: check.error });
+      return;
+    }
+    const updated = (playerNotificationsByUid.get(uid) || []).map((n) => ({ ...n, read: true }));
+    playerNotificationsByUid.set(uid, updated);
+    res.json({ notifications: updated });
+  });
+
+  // ==========================================================
+  // ADMIN SANDBOX PAYMENTS & REQUESTS SECTION
+  // ==========================================================
+  app.get(
+    '/api/admin/sandbox/payments',
+    requireAdminRole('manage_payments'),
+    (req: AuthedRequest, res) => {
+      const kind = String(req.query.kind || 'all') as 'all' | 'deposit' | 'withdrawal';
+      const status = String(req.query.status || 'all') as
+        | 'all'
+        | 'pending'
+        | 'approved'
+        | 'rejected'
+        | 'cancelled';
+      const search = String(req.query.search || '');
+      const dateFrom = String(req.query.dateFrom || '');
+      const dateTo = String(req.query.dateTo || '');
+
+      const filtered = filterSandboxRequests(sandboxRequests, {
+        kind,
+        status,
+        search,
+        dateFrom,
+        dateTo,
+      });
+
+      res.json({
+        requests: filtered,
+        allRequests: sandboxRequests,
+        stats: computeSandboxAdminStats(sandboxRequests),
+        settings: sandboxSettings,
+        auditLogs: sandboxAuditLogs,
+        wallets: Array.from(sandboxWallets.values()),
+      });
+    }
+  );
+
+  app.post(
+    '/api/admin/sandbox/requests/:requestId/decision',
+    requireAdminRole('manage_payments'),
+    (req: AuthedRequest, res) => {
+      const idx = sandboxRequests.findIndex((r) => r.id === req.params.requestId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Sandbox payment/withdrawal request not found.' });
+        return;
+      }
+      const target = sandboxRequests[idx];
+      const body = req.body as { action?: 'approve' | 'reject' | 'cancel'; remark?: string };
+      const action =
+        body.action === 'approve' || body.action === 'reject' || body.action === 'cancel'
+          ? body.action
+          : null;
+      if (!action) {
+        res.status(400).json({ error: 'Action must be approve, reject, or cancel.' });
+        return;
+      }
+
+      const wallet = getOrCreateSandboxWallet(target.userUid, target.userEmail, target.userName);
+      const result = applySandboxRequestDecision({
+        request: target,
+        wallet,
+        action,
+        actorEmail: req.adminUser!.email,
+        actorIsAdmin: true,
+        remark: body.remark,
+        settings: sandboxSettings,
+      });
+      if (!result.ok) {
+        res.status(400).json({ error: result.error });
+        return;
+      }
+
+      sandboxRequests[idx] = result.updatedRequest;
+      sandboxWallets.set(target.userUid, result.updatedWallet);
+
+      const notification = buildTransactionNotification({ request: result.updatedRequest });
+      pushPlayerNotification(target.userUid, notification);
+
+      const actionLabel =
+        action === 'approve'
+          ? `APPROVE_SANDBOX_${target.kind.toUpperCase()}`
+          : action === 'reject'
+          ? `REJECT_SANDBOX_${target.kind.toUpperCase()}`
+          : `CANCEL_SANDBOX_${target.kind.toUpperCase()}`;
+
+      recordSandboxAudit({
+        actorUid: req.adminUser!.id,
+        actorEmail: req.adminUser!.email,
+        actorRole: req.adminUser!.role,
+        action: actionLabel,
+        targetType: target.kind === 'deposit' ? 'deposit_request' : 'withdrawal_request',
+        targetId: target.txId,
+        detail: `${result.updatedRequest.adminRemark} (Player: ${target.userName})`,
+      });
+      recordAudit(
+        req.adminUser!,
+        actionLabel,
+        target.txId,
+        `${target.userName} · ${target.amount} demo credits · ${result.updatedRequest.adminRemark}`
+      );
+
+      res.json({
+        request: result.updatedRequest,
+        wallet: result.updatedWallet,
+        notification,
+        stats: computeSandboxAdminStats(sandboxRequests),
+      });
+    }
+  );
+
+  app.post(
+    '/api/admin/sandbox/requests/simulate',
+    requireAdminRole('manage_payments'),
+    (req: AuthedRequest, res) => {
+      const body = req.body as { kind?: 'deposit' | 'withdrawal'; amount?: number };
+      const kind = body.kind === 'withdrawal' ? 'withdrawal' : 'deposit';
+      const amount = Math.min(2500, Math.max(100, Math.round(Number(body.amount) || (kind === 'deposit' ? 500 : 250))));
+      const now = new Date().toISOString();
+
+      // Use a stable demo test player wallet (or first registered sandbox wallet with balance for withdrawal)
+      const existingList = Array.from(sandboxWallets.values());
+      let demoUid = 'sandbox-qa-player';
+      let demoEmail = 'qa.player@arenax.demo';
+      let demoName = 'QA Test Squad';
+      if (kind === 'withdrawal') {
+        const funded = existingList.find((w) => w.demoBalance >= amount);
+        if (funded) {
+          demoUid = funded.uid;
+          demoEmail = funded.email || demoEmail;
+          demoName = funded.displayName || demoName;
+        }
+      }
+      let wallet = getOrCreateSandboxWallet(demoUid, demoEmail, demoName);
+      if (kind === 'withdrawal' && wallet.demoBalance < amount) {
+        wallet = {
+          ...wallet,
+          demoBalance: wallet.demoBalance + 1000,
+          updatedAt: now,
+        };
+        sandboxWallets.set(demoUid, wallet);
+      }
+
+      const txId = generateUniqueSandboxTxId(kind, new Set(sandboxRequests.map((r) => r.txId)));
+      const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+      const preset = DUMMY_SCREENSHOT_PRESETS[0];
+
+      const created: SandboxTransactionRequest = {
+        id: `sbx-sim-${crypto.randomBytes(4).toString('hex')}`,
+        txId,
+        kind,
+        userUid: demoUid,
+        userEmail: wallet.email,
+        userName: wallet.displayName,
+        amount,
+        reference: kind === 'deposit' ? `DEMO-REF-${suffix}` : `WDR-DEMO-${suffix}`,
+        screenshotUrl: kind === 'deposit' ? preset.dataUrl : '',
+        screenshotLabel: kind === 'deposit' ? preset.label : '',
+        note: `Simulated ${kind} request created for Sandbox QA review`,
+        status: 'pending',
+        adminVerificationStatus: 'awaiting_review',
+        adminRemark: '',
+        reviewedBy: null,
+        reviewedAt: null,
+        createdAt: now,
+        updatedAt: now,
+        balanceBefore: wallet.demoBalance,
+        balanceAfter: null,
+        isSimulated: true,
+      };
+
+      sandboxRequests.unshift(created);
+      pushPlayerNotification(demoUid, buildTransactionNotification({ request: created, nowIso: now }));
+      recordSandboxAudit({
+        actorUid: req.adminUser!.id,
+        actorEmail: req.adminUser!.email,
+        actorRole: req.adminUser!.role,
+        action: `SIMULATE_${kind.toUpperCase()}_REQUEST`,
+        targetType: kind === 'deposit' ? 'deposit_request' : 'withdrawal_request',
+        targetId: created.txId,
+        detail: `Generated simulated ${kind} request for ${created.amount} demo credits`,
+      });
+
+      res.status(201).json({
+        request: created,
+        wallet,
+        stats: computeSandboxAdminStats(sandboxRequests),
+      });
+    }
+  );
+
+  app.patch(
+    '/api/admin/sandbox/settings',
+    requireAdminRole('manage_gateway'),
+    (req: AuthedRequest, res) => {
+      const body = req.body as Partial<SandboxPaymentSettings>;
+      const minDep = Math.max(10, Math.round(Number(body.minDepositCredits ?? sandboxSettings.minDepositCredits)));
+      const maxDep = Math.max(minDep, Math.min(100000, Math.round(Number(body.maxDepositCredits ?? sandboxSettings.maxDepositCredits))));
+      const minWdr = Math.max(10, Math.round(Number(body.minWithdrawalCredits ?? sandboxSettings.minWithdrawalCredits)));
+      const maxWdr = Math.max(minWdr, Math.min(100000, Math.round(Number(body.maxWithdrawalCredits ?? sandboxSettings.maxWithdrawalCredits))));
+      const bonus = Math.min(50, Math.max(0, Math.round(Number(body.depositRewardBonusPercent ?? sandboxSettings.depositRewardBonusPercent))));
+
+      sandboxSettings = {
+        ...sandboxSettings,
+        sandboxMode: true,
+        realMoneyDisabled: true,
+        paidTournamentsDisabled: true,
+        cashWithdrawalsDisabled: true,
+        paymentGatewayDisabled: true,
+        depositsEnabled:
+          typeof body.depositsEnabled === 'boolean'
+            ? body.depositsEnabled
+            : sandboxSettings.depositsEnabled,
+        withdrawalsEnabled:
+          typeof body.withdrawalsEnabled === 'boolean'
+            ? body.withdrawalsEnabled
+            : sandboxSettings.withdrawalsEnabled,
+        preventDuplicatePendingWithdrawals:
+          typeof body.preventDuplicatePendingWithdrawals === 'boolean'
+            ? body.preventDuplicatePendingWithdrawals
+            : sandboxSettings.preventDuplicatePendingWithdrawals,
+        minDepositCredits: minDep,
+        maxDepositCredits: maxDep,
+        minWithdrawalCredits: minWdr,
+        maxWithdrawalCredits: maxWdr,
+        depositRewardBonusPercent: bonus,
+        updatedAt: new Date().toISOString(),
+        updatedBy: req.adminUser!.email,
+      };
+
+      recordSandboxAudit({
+        actorUid: req.adminUser!.id,
+        actorEmail: req.adminUser!.email,
+        actorRole: req.adminUser!.role,
+        action: 'UPDATE_SANDBOX_SETTINGS',
+        targetType: 'sandbox_settings',
+        targetId: 'sandbox-config',
+        detail: `Deposits: ${sandboxSettings.depositsEnabled ? 'ON' : 'OFF'} · Withdrawals: ${sandboxSettings.withdrawalsEnabled ? 'ON' : 'OFF'} · Bonus: ${sandboxSettings.depositRewardBonusPercent}%`,
+      });
+      recordAudit(
+        req.adminUser!,
+        'UPDATE_SANDBOX_SETTINGS',
+        'Sandbox Payments & Requests',
+        `Deposits ${sandboxSettings.depositsEnabled ? 'enabled' : 'paused'}, Withdrawals ${sandboxSettings.withdrawalsEnabled ? 'enabled' : 'paused'}`
+      );
+
+      res.json({ settings: sandboxSettings });
+    }
+  );
+
+  app.get(
+    '/api/admin/sandbox/export',
+    requireAdminRole('manage_payments'),
+    (req: AuthedRequest, res) => {
+      const kind = String(req.query.kind || 'all') as 'all' | 'deposit' | 'withdrawal';
+      const status = String(req.query.status || 'all') as
+        | 'all'
+        | 'pending'
+        | 'approved'
+        | 'rejected'
+        | 'cancelled';
+      const search = String(req.query.search || '');
+      const dateFrom = String(req.query.dateFrom || '');
+      const dateTo = String(req.query.dateTo || '');
+
+      const filtered = filterSandboxRequests(sandboxRequests, {
+        kind,
+        status,
+        search,
+        dateFrom,
+        dateTo,
+      });
+      const csv = buildSandboxTransactionsCsv(filtered);
+      recordSandboxAudit({
+        actorUid: req.adminUser!.id,
+        actorEmail: req.adminUser!.email,
+        actorRole: req.adminUser!.role,
+        action: 'EXPORT_SANDBOX_CSV',
+        targetType: 'sandbox_wallet',
+        targetId: 'csv-export',
+        detail: `Exported ${filtered.length} simulated transaction rows`,
+      });
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="arenax-sandbox-transactions.csv"'
+      );
+      res.send(csv);
     }
   );
 

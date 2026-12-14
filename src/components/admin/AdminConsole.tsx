@@ -11,7 +11,6 @@ import {
   AdminSection,
   AdminSessionUser,
 } from '../../utils/adminTypes';
-import { GatewayConfig } from '../../utils/paymentLogic';
 import { AdminLayout } from './AdminLayout';
 import { AdminLeaderboardsSection } from './AdminLeaderboardsSection';
 import { AdminLoginPage } from './AdminLoginPage';
@@ -122,10 +121,6 @@ export function AdminConsole({
     }
     await onPublicDataChanged();
   }, [adminToken, fetchDashboard, onPublicDataChanged]);
-
-  const handleGatewayUpdated = (cfg: GatewayConfig) => {
-    setSnapshot((prev) => (prev ? { ...prev, gatewayConfig: cfg } : prev));
-  };
 
   const handleLogout = async () => {
     if (adminToken) {
@@ -298,11 +293,8 @@ export function AdminConsole({
 
             {activeSection === 'transactions' && (
               <AdminPaymentsSection
-                transactions={snapshot.transactions}
-                gatewayConfig={snapshot.gatewayConfig}
                 token={adminToken}
                 onRefresh={handleMutationRefresh}
-                onGatewayUpdated={handleGatewayUpdated}
                 onFeedback={showFeedback}
               />
             )}
@@ -321,13 +313,10 @@ export function AdminConsole({
                 tournaments={snapshot.tournaments}
                 settings={snapshot.settings}
                 auditLogs={snapshot.auditLogs}
-                transactions={snapshot.transactions}
-                gatewayConfig={snapshot.gatewayConfig}
                 userRole={adminUser.role}
                 currentUserEmail={adminUser.email}
                 token={adminToken}
                 onRefresh={handleMutationRefresh}
-                onGatewayUpdated={handleGatewayUpdated}
                 onFeedback={showFeedback}
               />
             )}

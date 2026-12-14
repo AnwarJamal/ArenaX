@@ -25,8 +25,16 @@ import type { GatewayConfig, PaymentTransaction } from '../utils/paymentLogic';
 import type { TacticalRole } from '../utils/profileLogic';
 import type { TickerBroadcastItem } from '../utils/tickerLogic';
 import type { UserWalletSummary, WalletLedgerEntry } from '../utils/walletLogic';
+import {
+  createDefaultSandboxSettings,
+  type PlayerTransactionNotification,
+  type SandboxAuditLogEntry,
+  type SandboxPaymentSettings,
+  type SandboxTransactionRequest,
+  type SandboxWalletAccount,
+} from '../utils/sandboxWalletLogic';
 
-export const PERSISTENT_STORE_SCHEMA_VERSION = 1;
+export const PERSISTENT_STORE_SCHEMA_VERSION = 2;
 
 export interface AdminCredentialStore {
   salt: string;
@@ -77,6 +85,11 @@ export interface PersistedArenaXState {
   accountDevices: Record<string, string>;
   playerProfilesByUid: Record<string, PersistedPlayerProfileRecord>;
   tickerBroadcasts: TickerBroadcastItem[];
+  sandboxWallets?: Record<string, SandboxWalletAccount>;
+  sandboxRequests?: SandboxTransactionRequest[];
+  sandboxSettings?: SandboxPaymentSettings;
+  sandboxAuditLogs?: SandboxAuditLogEntry[];
+  playerNotificationsByUid?: Record<string, PlayerTransactionNotification[]>;
 }
 
 export function migratePersistedState(
@@ -88,6 +101,7 @@ export function migratePersistedState(
   const tournaments = Array.isArray(input.tournaments)
     ? input.tournaments.map((t) => ({
         ...t,
+        entryFeeInr: 0,
         description:
           typeof t.description === 'string'
             ? t.description
@@ -200,6 +214,32 @@ export function migratePersistedState(
     tickerBroadcasts: Array.isArray(input.tickerBroadcasts)
       ? input.tickerBroadcasts.slice(0, 30)
       : structuredClone(defaults.tickerBroadcasts),
+    sandboxWallets:
+      input.sandboxWallets && typeof input.sandboxWallets === 'object'
+        ? input.sandboxWallets
+        : structuredClone(defaults.sandboxWallets || {}),
+    sandboxRequests: Array.isArray(input.sandboxRequests)
+      ? input.sandboxRequests
+      : structuredClone(defaults.sandboxRequests || []),
+    sandboxSettings:
+      input.sandboxSettings && typeof input.sandboxSettings === 'object'
+        ? {
+            ...createDefaultSandboxSettings(),
+            ...input.sandboxSettings,
+            sandboxMode: true,
+            realMoneyDisabled: true,
+            paidTournamentsDisabled: true,
+            cashWithdrawalsDisabled: true,
+            paymentGatewayDisabled: true,
+          }
+        : structuredClone(defaults.sandboxSettings || createDefaultSandboxSettings()),
+    sandboxAuditLogs: Array.isArray(input.sandboxAuditLogs)
+      ? input.sandboxAuditLogs.slice(0, 500)
+      : structuredClone(defaults.sandboxAuditLogs || []),
+    playerNotificationsByUid:
+      input.playerNotificationsByUid && typeof input.playerNotificationsByUid === 'object'
+        ? input.playerNotificationsByUid
+        : structuredClone(defaults.playerNotificationsByUid || {}),
   };
 }
 
@@ -266,6 +306,7 @@ export class ArenaXFileStore {
         manualVerificationLogs: this.getSnapshot().manualVerificationLogs.slice(0, 500),
         scoreAuditHistory: this.getSnapshot().scoreAuditHistory.slice(0, 300),
         tickerBroadcasts: this.getSnapshot().tickerBroadcasts.slice(0, 30),
+        sandboxAuditLogs: (this.getSnapshot().sandboxAuditLogs || []).slice(0, 500),
       };
       const tmpPath = `${this.filePath}.tmp`;
       fs.writeFileSync(tmpPath, JSON.stringify(payload), 'utf8');

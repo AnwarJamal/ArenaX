@@ -9,6 +9,7 @@ import {
   Swords,
   Trophy,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { hasPermission } from '../../utils/adminLogic';
 import { AdminDashboardSnapshot, AdminSection } from '../../utils/adminTypes';
@@ -28,6 +29,7 @@ export function AdminOverviewSection({
   const canCreateTournament = hasPermission(user.role, 'manage_tournaments');
   const canAnnounce = hasPermission(user.role, 'manage_announcements');
   const canPublishResults = hasPermission(user.role, 'manage_leaderboards');
+  const canManagePayments = hasPermission(user.role, 'manage_payments');
 
   const kpiCards = [
     {
@@ -69,11 +71,14 @@ export function AdminOverviewSection({
     {
       label: 'Pending Approvals',
       value: String(kpis.pendingApprovals),
-      hint: `${kpis.pendingPayments} payment checks · ${kpis.openReports} reports`,
+      hint: `${kpis.pendingPayments} payment/withdrawal reqs · ${kpis.openReports} reports`,
       icon: ClipboardCheck,
       accent: kpis.pendingApprovals > 0 ? 'text-warning' : 'text-slate-300',
       border: kpis.pendingApprovals > 0 ? 'border-warning/40' : 'border-white/10',
-      onClick: () => onNavigateSection('players_teams'),
+      onClick: () =>
+        onNavigateSection(
+          kpis.pendingPayments > 0 && canManagePayments ? 'transactions' : 'players_teams'
+        ),
     },
   ];
 
@@ -119,6 +124,21 @@ export function AdminOverviewSection({
             >
               <Award className="w-4 h-4 text-volt" aria-hidden="true" />
               Publish Results
+            </button>
+          )}
+          {canManagePayments && (
+            <button
+              type="button"
+              onClick={() => onNavigateSection('transactions')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#1C212E] border border-volt/40 text-volt hover:bg-volt/10 font-semibold text-sm cursor-pointer"
+            >
+              <Wallet className="w-4 h-4" aria-hidden="true" />
+              Payments &amp; Requests
+              {kpis.pendingPayments > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-warning text-on-warning font-mono text-[10px]">
+                  {kpis.pendingPayments}
+                </span>
+              )}
             </button>
           )}
         </div>

@@ -295,6 +295,63 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSandboxWallet(data) {
+      return data.keys().hasAll(['uid', 'demoBalance', 'demoRewardsBalance', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'demoBalance', 'demoRewardsBalance', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && (!('email' in data) || data.email == '' || (data.email is string && data.email.size() >= 3 && data.email.size() <= 180))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80))
+        && data.demoBalance is int && data.demoBalance >= 0 && data.demoBalance <= 1000000
+        && data.demoRewardsBalance is int && data.demoRewardsBalance >= 0 && data.demoRewardsBalance <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSandboxRequest(data) {
+      return data.keys().hasAll(['id', 'txId', 'kind', 'userUid', 'amount', 'reference', 'status', 'adminVerificationStatus', 'isSimulated', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'txId', 'kind', 'userUid', 'userEmail', 'userName', 'amount', 'reference', 'screenshotUrl', 'screenshotLabel', 'note', 'status', 'adminVerificationStatus', 'adminRemark', 'reviewedBy', 'reviewedAt', 'balanceBefore', 'balanceAfter', 'isSimulated', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.txId is string && data.txId.size() >= 6 && data.txId.size() <= 64
+        && data.kind in ['deposit', 'withdrawal']
+        && isValidId(data.userUid)
+        && (!('userEmail' in data) || data.userEmail == '' || (data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180))
+        && (!('userName' in data) || (data.userName is string && data.userName.size() <= 80))
+        && data.amount is int && data.amount >= 1 && data.amount <= 100000
+        && data.reference is string && data.reference.size() >= 6 && data.reference.size() <= 60
+        && (!('screenshotUrl' in data) || (data.screenshotUrl is string && data.screenshotUrl.size() <= 800000))
+        && (!('screenshotLabel' in data) || (data.screenshotLabel is string && data.screenshotLabel.size() <= 120))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 240))
+        && data.status in ['pending', 'approved', 'rejected', 'cancelled']
+        && data.adminVerificationStatus in ['awaiting_review', 'verified', 'declined', 'cancelled_by_user', 'cancelled_by_admin']
+        && (!('adminRemark' in data) || (data.adminRemark is string && data.adminRemark.size() <= 300))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 180))
+        && (!('reviewedAt' in data) || (data.reviewedAt is string && data.reviewedAt.size() <= 60))
+        && (!('balanceBefore' in data) || (data.balanceBefore is int && data.balanceBefore >= 0 && data.balanceBefore <= 1000000))
+        && (!('balanceAfter' in data) || (data.balanceAfter is int && data.balanceAfter >= 0 && data.balanceAfter <= 1000000))
+        && data.isSimulated == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSandboxSettings(data) {
+      return data.keys().hasAll(['sandboxMode', 'realMoneyDisabled', 'paidTournamentsDisabled', 'cashWithdrawalsDisabled', 'paymentGatewayDisabled', 'depositsEnabled', 'withdrawalsEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['sandboxMode', 'realMoneyDisabled', 'paidTournamentsDisabled', 'cashWithdrawalsDisabled', 'paymentGatewayDisabled', 'depositsEnabled', 'withdrawalsEnabled', 'minDepositCredits', 'maxDepositCredits', 'minWithdrawalCredits', 'maxWithdrawalCredits', 'depositRewardBonusPercent', 'preventDuplicatePendingWithdrawals', 'updatedAt'])
+        && data.sandboxMode == true
+        && data.realMoneyDisabled == true
+        && data.paidTournamentsDisabled == true
+        && data.cashWithdrawalsDisabled == true
+        && data.paymentGatewayDisabled == true
+        && data.depositsEnabled is bool
+        && data.withdrawalsEnabled is bool
+        && (!('minDepositCredits' in data) || (data.minDepositCredits is int && data.minDepositCredits >= 1 && data.minDepositCredits <= 100000))
+        && (!('maxDepositCredits' in data) || (data.maxDepositCredits is int && data.maxDepositCredits >= 1 && data.maxDepositCredits <= 100000))
+        && (!('minWithdrawalCredits' in data) || (data.minWithdrawalCredits is int && data.minWithdrawalCredits >= 1 && data.minWithdrawalCredits <= 100000))
+        && (!('maxWithdrawalCredits' in data) || (data.maxWithdrawalCredits is int && data.maxWithdrawalCredits >= 1 && data.maxWithdrawalCredits <= 100000))
+        && (!('depositRewardBonusPercent' in data) || (data.depositRewardBonusPercent is int && data.depositRewardBonusPercent >= 0 && data.depositRewardBonusPercent <= 50))
+        && (!('preventDuplicatePendingWithdrawals' in data) || data.preventDuplicatePendingWithdrawals is bool)
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
     match /test/connection {
       allow get: if isSignedIn();
@@ -637,6 +694,77 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'reviewedByUid', 'reviewedAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /sandboxWallets/{walletUid} {
+      allow get: if isValidId(walletUid) && (isOwner(walletUid) || isSuperAdmin());
+      allow list: if isSuperAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isValidId(walletUid)
+        && isValidSandboxWallet(incoming())
+        && incoming().uid == walletUid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (isOwner(walletUid)
+            && incoming().demoBalance == 0
+            && incoming().demoRewardsBalance == 0)
+        );
+      allow update: if isValidId(walletUid)
+        && isSuperAdmin()
+        && isValidSandboxWallet(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['demoBalance', 'demoRewardsBalance', 'displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /sandboxRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isSuperAdmin() || (isVerifiedUser() && existing().userUid == request.auth.uid));
+      allow list: if isSuperAdmin() || (isVerifiedUser() && existing().userUid == request.auth.uid);
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidSandboxRequest(incoming())
+        && incoming().id == requestId
+        && incoming().userUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminVerificationStatus == 'awaiting_review'
+        && incoming().isSimulated == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isValidSandboxRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().txId == existing().txId
+        && incoming().kind == existing().kind
+        && incoming().userUid == existing().userUid
+        && incoming().amount == existing().amount
+        && incoming().reference == existing().reference
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'pending'
+        && (
+          (isSuperAdmin()
+            && incoming().status in ['approved', 'rejected', 'cancelled']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminVerificationStatus', 'adminRemark', 'reviewedBy', 'reviewedAt', 'balanceBefore', 'balanceAfter', 'updatedAt']))
+          ||
+          (isOwner(existing().userUid)
+            && incoming().status == 'cancelled'
+            && incoming().adminVerificationStatus == 'cancelled_by_user'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminVerificationStatus', 'adminRemark', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /sandboxConfig/{configId} {
+      allow get: if isValidId(configId) && (configId == 'public' || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(configId)
+        && isSuperAdmin()
+        && isValidSandboxSettings(incoming())
+        && incoming().updatedAt == request.time;
       allow delete: if false;
     }
   }

@@ -19,6 +19,7 @@ import {
   getFirestore,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -30,6 +31,10 @@ import { PlayerProfile } from './data/arenaxData';
 import { ProfileBadge } from './utils/badgeLogic';
 import { isValidDeviceId, maskEmailForNotice } from './utils/deviceAuthLogic';
 import { HallOfFameEntry } from './utils/hallOfFameLogic';
+import type {
+  SandboxPaymentSettings,
+  SandboxTransactionRequest,
+} from './utils/sandboxWalletLogic';
 
 const app = initializeApp(firebaseConfig);
 
@@ -778,4 +783,209 @@ export async function syncMatchWinnerToFirestore(params: {
   }
 }
 
+export async function ensureSandboxWalletInFirestore(user: User): Promise<boolean> {
+  if (!auth.currentUser || auth.currentUser.uid !== user.uid) return false;
+  const fullPath = `sandboxWallets/${user.uid}`;
+  try {
+    const walletRef = doc(db, 'sandboxWallets', user.uid);
+    const snap = await getDocFromServer(walletRef);
+    if (!snap.exists()) {
+      await setDoc(walletRef, {
+        uid: user.uid,
+        email: user.email || '',
+        displayName: (user.displayName || 'ArenaX Player').slice(0, 80),
+        demoBalance: 0,
+        demoRewardsBalance: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
+      handleFirestoreError(error, OperationType.WRITE, fullPath);
+    }
+    return false;
+  }
+}
 
+export async function submitSandboxRequestToFirestore(
+  req: SandboxTransactionRequest
+): Promise<boolean> {
+  if (!auth.currentUser || auth.currentUser.uid !== req.userUid) return false;
+  const fullPath = `sandboxRequests/${req.id}`;
+  try {
+    await setDoc(doc(db, 'sandboxRequests', req.id), {
+      id: req.id,
+      txId: req.txId,
+      kind: req.kind,
+      userUid: req.userUid,
+      ...(req.userEmail ? { userEmail: req.userEmail.slice(0, 180) } : {}),
+      ...(req.userName ? { userName: req.userName.slice(0, 80) } : {}),
+      amount: Math.round(req.amount),
+      reference: req.reference.slice(0, 60),
+      ...(req.screenshotUrl ? { screenshotUrl: req.screenshotUrl.slice(0, 750000) } : {}),
+      ...(req.screenshotLabel ? { screenshotLabel: req.screenshotLabel.slice(0, 120) } : {}),
+      ...(req.note ? { note: req.note.slice(0, 240) } : {}),
+      status: 'pending',
+      adminVerificationStatus: 'awaiting_review',
+      ...(req.adminRemark ? { adminRemark: req.adminRemark.slice(0, 300) } : {}),
+      balanceBefore: Math.max(0, Math.round(req.balanceBefore)),
+      isSimulated: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
+      handleFirestoreError(error, OperationType.CREATE, fullPath);
+    }
+    return false;
+  }
+}
+
+export async function cancelSandboxRequestInFirestore(
+  requestId: string,
+  remark = 'Cancelled by player before review.'
+): Promise<boolean> {
+  if (!auth.currentUser || !requestId) return false;
+  const fullPath = `sandboxRequests/${requestId}`;
+  try {
+    await updateDoc(doc(db, 'sandboxRequests', requestId), {
+      status: 'cancelled',
+      adminVerificationStatus: 'cancelled_by_user',
+      adminRemark: remark.slice(0, 300),
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
+      handleFirestoreError(error, OperationType.UPDATE, fullPath);
+    }
+    return false;
+  }
+}
+
+export async function decideSandboxRequestInFirestore(params: {
+  updatedRequest: SandboxTransactionRequest;
+  nextDemoBalance: number;
+  nextDemoRewardsBalance: number;
+}): Promise<boolean> {
+  if (!auth.currentUser) return false;
+  const { updatedRequest, nextDemoBalance, nextDemoRewardsBalance } = params;
+  const fullPath = `sandboxRequests/${updatedRequest.id}`;
+  try {
+    await runTransaction(db, async (tx) => {
+      const reqRef = doc(db, 'sandboxRequests', updatedRequest.id);
+      const walletRef = doc(db, 'sandboxWallets', updatedRequest.userUid);
+      const reqSnap = await tx.get(reqRef);
+      const walletSnap = await tx.get(walletRef);
+
+      if (reqSnap.exists()) {
+        tx.update(reqRef, {
+          status: updatedRequest.status,
+          adminVerificationStatus: updatedRequest.adminVerificationStatus,
+          adminRemark: (updatedRequest.adminRemark || '').slice(0, 300),
+          reviewedBy: (updatedRequest.reviewedBy || auth.currentUser?.email || '').slice(0, 180),
+          reviewedAt: updatedRequest.reviewedAt || new Date().toISOString(),
+          balanceBefore: Math.max(0, Math.round(updatedRequest.balanceBefore)),
+          balanceAfter: Math.max(
+            0,
+            Math.round(updatedRequest.balanceAfter ?? updatedRequest.balanceBefore)
+          ),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (updatedRequest.status === 'approved') {
+        if (!walletSnap.exists()) {
+          tx.set(walletRef, {
+            uid: updatedRequest.userUid,
+            email: updatedRequest.userEmail || '',
+            displayName: (updatedRequest.userName || 'ArenaX Player').slice(0, 80),
+            demoBalance: Math.max(0, Math.round(nextDemoBalance)),
+            demoRewardsBalance: Math.max(0, Math.round(nextDemoRewardsBalance)),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          tx.update(walletRef, {
+            demoBalance: Math.max(0, Math.round(nextDemoBalance)),
+            demoRewardsBalance: Math.max(0, Math.round(nextDemoRewardsBalance)),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
+      handleFirestoreError(error, OperationType.WRITE, fullPath);
+    }
+    return false;
+  }
+}
+
+export async function syncSandboxSettingsToFirestore(
+  settings: SandboxPaymentSettings
+): Promise<boolean> {
+  if (!auth.currentUser) return false;
+  const fullPath = 'sandboxConfig/public';
+  try {
+    await setDoc(doc(db, 'sandboxConfig', 'public'), {
+      sandboxMode: true,
+      realMoneyDisabled: true,
+      paidTournamentsDisabled: true,
+      cashWithdrawalsDisabled: true,
+      paymentGatewayDisabled: true,
+      depositsEnabled: Boolean(settings.depositsEnabled),
+      withdrawalsEnabled: Boolean(settings.withdrawalsEnabled),
+      minDepositCredits: Math.max(1, Math.round(settings.minDepositCredits)),
+      maxDepositCredits: Math.max(1, Math.round(settings.maxDepositCredits)),
+      minWithdrawalCredits: Math.max(1, Math.round(settings.minWithdrawalCredits)),
+      maxWithdrawalCredits: Math.max(1, Math.round(settings.maxWithdrawalCredits)),
+      depositRewardBonusPercent: Math.min(
+        50,
+        Math.max(0, Math.round(settings.depositRewardBonusPercent))
+      ),
+      preventDuplicatePendingWithdrawals: Boolean(settings.preventDuplicatePendingWithdrawals),
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
+      handleFirestoreError(error, OperationType.WRITE, fullPath);
+    }
+    return false;
+  }
+}
+
+export async function fetchPlayerSandboxStateFromFirestore(userUid: string): Promise<{
+  demoBalance: number;
+  demoRewardsBalance: number;
+  requestCount: number;
+} | null> {
+  if (!auth.currentUser || auth.currentUser.uid !== userUid) return null;
+  const fullPath = `sandboxWallets/${userUid}`;
+  try {
+    const [walletSnap, reqSnap] = await Promise.all([
+      getDocFromServer(doc(db, 'sandboxWallets', userUid)),
+      getDocs(
+        query(collection(db, 'sandboxRequests'), where('userUid', '==', userUid), limit(50))
+      ),
+    ]);
+    const wData = walletSnap.exists()
+      ? (walletSnap.data() as { demoBalance?: number; demoRewardsBalance?: number })
+      : null;
+    return {
+      demoBalance: Number(wData?.demoBalance || 0),
+      demoRewardsBalance: Number(wData?.demoRewardsBalance || 0),
+      requestCount: reqSnap.size,
+    };
+  } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
+      handleFirestoreError(error, OperationType.GET, fullPath);
+    }
+    return null;
+  }
+}

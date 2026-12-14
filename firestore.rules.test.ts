@@ -95,3 +95,25 @@ test('firestore rules validate player profile fields while keeping owner badge w
   );
 });
 
+test('firestore rules enforce zero-balance initialization on sandboxWallets, pending-only player creates on sandboxRequests, and locked real-money flags on sandboxConfig', () => {
+  assert.match(activeRules, /function isValidSandboxWallet\(data\)/);
+  assert.match(activeRules, /function isValidSandboxRequest\(data\)/);
+  assert.match(activeRules, /function isValidSandboxSettings\(data\)/);
+  assert.match(
+    activeRules,
+    /match \/sandboxWallets\/\{walletUid\}[\s\S]*incoming\(\)\.demoBalance == 0[\s\S]*allow delete: if false;/
+  );
+  assert.match(
+    activeRules,
+    /match \/sandboxRequests\/\{requestId\}[\s\S]*incoming\(\)\.status == 'pending'[\s\S]*existing\(\)\.status == 'pending'[\s\S]*allow delete: if false;/
+  );
+  assert.match(
+    activeRules,
+    /function isValidSandboxSettings\(data\)[\s\S]*data\.realMoneyDisabled == true[\s\S]*data\.paidTournamentsDisabled == true/
+  );
+  assert.match(
+    activeRules,
+    /match \/sandboxConfig\/\{configId\}[\s\S]*isValidSandboxSettings\(incoming\(\)\)[\s\S]*allow delete: if false;/
+  );
+});
+

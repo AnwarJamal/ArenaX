@@ -677,16 +677,17 @@ export function AdminTournamentsSection({
 
                   <div className="flex flex-col gap-1">
                     <label htmlFor="t-fee" className="text-xs font-semibold text-slate-300">
-                      Entry Fee (₹0 Free)
+                      Entry Fee (Sandbox Free)
                     </label>
                     <input
                       id="t-fee"
                       type="number"
                       min={0}
-                      max={50000}
-                      value={form.entryFeeInr}
-                      onChange={(e) => setForm({ ...form, entryFeeInr: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm font-mono text-white"
+                      max={0}
+                      readOnly
+                      value={0}
+                      title="Paid tournaments are disabled in Sandbox Mode"
+                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/10 text-sm font-mono text-success opacity-90 cursor-not-allowed"
                     />
                   </div>
 

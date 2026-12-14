@@ -1,1257 +1,1367 @@
 import {
   AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
   CheckCircle2,
   Clock,
   Download,
   Eye,
   FlaskConical,
   History,
-  QrCode,
+  Lock,
   Search,
+  Settings,
+  ShieldAlert,
   ShieldCheck,
+  Wallet,
   X,
   XCircle,
 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { syncManualMerchantConfigToFirestore } from '../../firebase';
 import {
-  DuplicateRefCheckResult,
-  getManualStatusLabel,
-  ManualMerchantConfig,
-  ManualPaymentStatus,
-  ManualPaymentSubmission,
-  ManualVerificationAuditEntry,
-} from '../../utils/manualPaymentLogic';
+  decideSandboxRequestInFirestore,
+  syncSandboxSettingsToFirestore,
+} from '../../firebase';
 import {
-  formatInr,
-  GatewayConfig,
-  getPaymentMethodLabel,
-  PaymentMethod,
-  PaymentStatus,
-  PaymentTransaction,
-} from '../../utils/paymentLogic';
-import { StatusBadge } from '../PlayerPaymentDashboard';
+  computeSandboxAdminStats,
+  createDefaultSandboxSettings,
+  filterSandboxRequests,
+  SANDBOX_VIRTUAL_CURRENCY_NOTICE,
+  SandboxAdminStats,
+  SandboxAuditLogEntry,
+  SandboxPaymentSettings,
+  SandboxRequestKind,
+  SandboxRequestStatus,
+  SandboxTransactionRequest,
+  SandboxWalletAccount,
+} from '../../utils/sandboxWalletLogic';
 
 interface AdminPaymentsSectionProps {
-  transactions: PaymentTransaction[];
-  gatewayConfig: GatewayConfig | null;
   token: string;
   onRefresh: () => Promise<void>;
-  onGatewayUpdated: (cfg: GatewayConfig) => void;
   onFeedback: (msg: string) => void;
 }
 
-interface EnrichedManualSubmission extends ManualPaymentSubmission {
-  duplicateCheck?: DuplicateRefCheckResult;
+type AdminPaymentsTab = 'deposits' | 'withdrawals' | 'history' | 'settings';
+
+interface PendingDecisionModal {
+  request: SandboxTransactionRequest;
+  action: 'approve' | 'reject' | 'cancel';
+  playerBalance: number;
 }
 
-type PaymentsTab = 'manual' | 'transactions' | 'merchant' | 'audit';
+function SandboxStatusPill({ status }: { status: SandboxRequestStatus }) {
+  switch (status) {
+    case 'approved':
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-success/15 border border-success/40 font-mono text-[11px] uppercase text-success whitespace-nowrap">
+          <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+          Approved
+        </span>
+      );
+    case 'rejected':
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-error/15 border border-error/40 font-mono text-[11px] uppercase text-error whitespace-nowrap">
+          <XCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+          Rejected
+        </span>
+      );
+    case 'cancelled':
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 border border-white/15 font-mono text-[11px] uppercase text-slate-400 whitespace-nowrap">
+          <XCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+          Cancelled
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning/15 border border-warning/40 font-mono text-[11px] uppercase text-warning whitespace-nowrap">
+          <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+          Pending
+        </span>
+      );
+  }
+}
 
 export function AdminPaymentsSection({
-  transactions,
-  gatewayConfig,
   token,
   onRefresh,
-  onGatewayUpdated,
   onFeedback,
 }: AdminPaymentsSectionProps) {
-  const [activeTab, setActiveTab] = useState<PaymentsTab>('manual');
+  const [activeTab, setActiveTab] = useState<AdminPaymentsTab>('deposits');
+  const [allRequests, setAllRequests] = useState<SandboxTransactionRequest[]>([]);
+  const [wallets, setWallets] = useState<SandboxWalletAccount[]>([]);
+  const [auditLogs, setAuditLogs] = useState<SandboxAuditLogEntry[]>([]);
+  const [stats, setStats] = useState<SandboxAdminStats>(() => computeSandboxAdminStats([]));
+  const [settings, setSettings] = useState<SandboxPaymentSettings>(() =>
+    createDefaultSandboxSettings()
+  );
 
-  // Transactions & Refunds tab state
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | PaymentStatus>('all');
-  const [methodFilter, setMethodFilter] = useState<'all' | PaymentMethod>('all');
-  const [confirmRefund, setConfirmRefund] = useState<{
-    tx: PaymentTransaction;
-    decision: 'approve' | 'reject';
-  } | null>(null);
+  // Filters
+  const [depositSearch, setDepositSearch] = useState('');
+  const [depositStatusFilter, setDepositStatusFilter] = useState<'all' | SandboxRequestStatus>('all');
+  const [withdrawalSearch, setWithdrawalSearch] = useState('');
+  const [withdrawalStatusFilter, setWithdrawalStatusFilter] = useState<'all' | SandboxRequestStatus>('all');
 
-  // Manual Payment Verification state
-  const [manualSubmissions, setManualSubmissions] = useState<EnrichedManualSubmission[]>([]);
-  const [verificationLogs, setVerificationLogs] = useState<ManualVerificationAuditEntry[]>([]);
-  const [merchantConfig, setMerchantConfig] = useState<ManualMerchantConfig | null>(null);
-  const [manualFilter, setManualFilter] = useState<'all' | ManualPaymentStatus>('all');
-  const [manualSearch, setManualSearch] = useState('');
-  const [refLookupInput, setRefLookupInput] = useState('');
-  const [refLookupResult, setRefLookupResult] = useState<DuplicateRefCheckResult | null>(null);
-  const [inspectProof, setInspectProof] = useState<EnrichedManualSubmission | null>(null);
-  const [rejectModalSub, setRejectModalSub] = useState<EnrichedManualSubmission | null>(null);
-  const [rejectionReason, setRejectionReason] = useState('');
-  const [rejectError, setRejectError] = useState('');
-  const [manualError, setManualError] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyKindFilter, setHistoryKindFilter] = useState<'all' | SandboxRequestKind>('all');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | SandboxRequestStatus>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+
+  // Settings form state
+  const [depositsEnabled, setDepositsEnabled] = useState(true);
+  const [withdrawalsEnabled, setWithdrawalsEnabled] = useState(true);
+  const [preventDuplicateWithdrawals, setPreventDuplicateWithdrawals] = useState(true);
+  const [minDepositCredits, setMinDepositCredits] = useState(50);
+  const [maxDepositCredits, setMaxDepositCredits] = useState(10000);
+  const [minWithdrawalCredits, setMinWithdrawalCredits] = useState(50);
+  const [maxWithdrawalCredits, setMaxWithdrawalCredits] = useState(10000);
+  const [depositRewardBonusPercent, setDepositRewardBonusPercent] = useState(5);
+
+  // Modals & busy states
+  const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [inspectScreenshot, setInspectScreenshot] = useState<SandboxTransactionRequest | null>(null);
+  const [decisionModal, setDecisionModal] = useState<PendingDecisionModal | null>(null);
+  const [decisionRemark, setDecisionRemark] = useState('');
+  const [decisionError, setDecisionError] = useState('');
 
-  // Editable Merchant Config form state
-  const [cfgEnabled, setCfgEnabled] = useState(false);
-  const [cfgMerchantName, setCfgMerchantName] = useState('');
-  const [cfgHolderName, setCfgHolderName] = useState('');
-  const [cfgUpiVpa, setCfgUpiVpa] = useState('');
-  const [cfgPanMasked, setCfgPanMasked] = useState('');
-  const [cfgInstructions, setCfgInstructions] = useState('');
-  const [cfgAdult, setCfgAdult] = useState(false);
-  const [cfgKyc, setCfgKyc] = useState(false);
-  const [cfgError, setCfgError] = useState('');
-
-  const fetchManualData = useCallback(async () => {
+  const fetchSandboxPayments = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/payments/manual', {
+      const res = await fetch('/api/admin/sandbox/payments', {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setErrorMsg(errData.error || 'Unable to load sandbox payment & withdrawal requests.');
+        return;
+      }
       const data = (await res.json()) as {
-        merchantConfig?: ManualMerchantConfig;
-        submissions?: EnrichedManualSubmission[];
-        verificationLogs?: ManualVerificationAuditEntry[];
+        allRequests?: SandboxTransactionRequest[];
+        stats?: SandboxAdminStats;
+        settings?: SandboxPaymentSettings;
+        auditLogs?: SandboxAuditLogEntry[];
+        wallets?: SandboxWalletAccount[];
       };
-      if (data.merchantConfig) {
-        setMerchantConfig(data.merchantConfig);
-        setCfgEnabled(data.merchantConfig.enabled);
-        setCfgMerchantName(data.merchantConfig.merchantName);
-        setCfgHolderName(data.merchantConfig.accountHolderLegalName);
-        setCfgUpiVpa(data.merchantConfig.upiVpa);
-        setCfgPanMasked(data.merchantConfig.panMasked);
-        setCfgInstructions(data.merchantConfig.instructions);
-        setCfgAdult(data.merchantConfig.adultAgeConfirmed);
-        setCfgKyc(data.merchantConfig.merchantKycVerified);
+      if (Array.isArray(data.allRequests)) {
+        setAllRequests(data.allRequests);
+        setStats(data.stats || computeSandboxAdminStats(data.allRequests));
       }
-      if (Array.isArray(data.submissions)) {
-        setManualSubmissions(data.submissions);
+      if (Array.isArray(data.wallets)) setWallets(data.wallets);
+      if (Array.isArray(data.auditLogs)) setAuditLogs(data.auditLogs);
+      if (data.settings) {
+        setSettings(data.settings);
+        setDepositsEnabled(data.settings.depositsEnabled);
+        setWithdrawalsEnabled(data.settings.withdrawalsEnabled);
+        setPreventDuplicateWithdrawals(data.settings.preventDuplicatePendingWithdrawals);
+        setMinDepositCredits(data.settings.minDepositCredits);
+        setMaxDepositCredits(data.settings.maxDepositCredits);
+        setMinWithdrawalCredits(data.settings.minWithdrawalCredits);
+        setMaxWithdrawalCredits(data.settings.maxWithdrawalCredits);
+        setDepositRewardBonusPercent(data.settings.depositRewardBonusPercent);
       }
-      if (Array.isArray(data.verificationLogs)) {
-        setVerificationLogs(data.verificationLogs);
-      }
+      setErrorMsg('');
     } catch {
-      // ignore transient refresh failure
+      setErrorMsg('Network error loading Sandbox Payments console.');
+    } finally {
+      setLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
-    void fetchManualData();
-  }, [fetchManualData]);
+    void fetchSandboxPayments();
+  }, [fetchSandboxPayments]);
 
-  const stats = useMemo(() => {
-    const completed = transactions.filter((t) => t.status === 'success');
-    const pending = transactions.filter((t) => t.status === 'pending');
-    const failed = transactions.filter((t) => t.status === 'failed' || t.status === 'cancelled');
-    const refunded = transactions.filter((t) => t.status === 'refunded');
-    const manualPending = manualSubmissions.filter((s) => s.status === 'pending').length;
-    return {
-      revenue: completed.reduce((sum, t) => sum + t.breakdown.totalPayableInr, 0),
-      completedCount: completed.length,
-      pendingCount: pending.length,
-      failedCount: failed.length,
-      refundedCount: refunded.length,
-      manualPending,
-    };
-  }, [transactions, manualSubmissions]);
+  const walletByUid = useMemo(() => {
+    const map = new Map<string, SandboxWalletAccount>();
+    wallets.forEach((w) => map.set(w.uid, w));
+    return map;
+  }, [wallets]);
 
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return transactions.filter((tx) => {
-      if (statusFilter !== 'all' && tx.status !== statusFilter) return false;
-      if (methodFilter !== 'all' && tx.method !== methodFilter) return false;
-      if (!q) return true;
-      return (
-        tx.referenceId.toLowerCase().includes(q) ||
-        tx.orderId.toLowerCase().includes(q) ||
-        tx.squadName.toLowerCase().includes(q) ||
-        tx.tournamentTitle.toLowerCase().includes(q)
-      );
-    });
-  }, [transactions, searchQuery, statusFilter, methodFilter]);
-
-  const filteredManual = useMemo(() => {
-    const q = manualSearch.trim().toLowerCase();
-    return manualSubmissions.filter((sub) => {
-      if (manualFilter !== 'all' && sub.status !== manualFilter) return false;
-      if (!q) return true;
-      return (
-        sub.normalizedRef.toLowerCase().includes(q) ||
-        sub.transactionRef.toLowerCase().includes(q) ||
-        sub.squadName.toLowerCase().includes(q) ||
-        sub.captainIgn.toLowerCase().includes(q) ||
-        sub.tournamentTitle.toLowerCase().includes(q)
-      );
-    });
-  }, [manualSubmissions, manualFilter, manualSearch]);
-
-  const executeRefund = async () => {
-    if (!confirmRefund) return;
-    const res = await fetch(`/api/admin/refunds/${confirmRefund.tx.id}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ decision: confirmRefund.decision }),
-    });
-    if (res.ok) {
-      onFeedback(
-        confirmRefund.decision === 'approve'
-          ? `Refund approved for ${confirmRefund.tx.referenceId}.`
-          : `Refund declined for ${confirmRefund.tx.referenceId}.`
-      );
-      setConfirmRefund(null);
-      await onRefresh();
-    }
-  };
-
-  const toggleMethod = async (method: PaymentMethod) => {
-    if (!gatewayConfig) return;
-    const res = await fetch('/api/admin/gateway-config', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        enabledMethods: {
-          ...gatewayConfig.enabledMethods,
-          [method]: !gatewayConfig.enabledMethods[method],
-        },
+  const depositRequests = useMemo(
+    () =>
+      filterSandboxRequests(allRequests, {
+        kind: 'deposit',
+        status: depositStatusFilter,
+        search: depositSearch,
       }),
-    });
-    if (res.ok) {
+    [allRequests, depositStatusFilter, depositSearch]
+  );
+
+  const withdrawalRequests = useMemo(
+    () =>
+      filterSandboxRequests(allRequests, {
+        kind: 'withdrawal',
+        status: withdrawalStatusFilter,
+        search: withdrawalSearch,
+      }),
+    [allRequests, withdrawalStatusFilter, withdrawalSearch]
+  );
+
+  const historyRequests = useMemo(
+    () =>
+      filterSandboxRequests(allRequests, {
+        kind: historyKindFilter,
+        status: historyStatusFilter,
+        search: historySearch,
+        dateFrom,
+        dateTo,
+      }),
+    [allRequests, historyKindFilter, historyStatusFilter, historySearch, dateFrom, dateTo]
+  );
+
+  const handleSimulate = async (kind: SandboxRequestKind) => {
+    setBusyAction(`sim_${kind}`);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/admin/sandbox/requests/simulate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ kind }),
+      });
       const data = await res.json();
-      onGatewayUpdated(data.gatewayConfig);
-      onFeedback(`${getPaymentMethodLabel(method)} toggled.`);
+      if (!res.ok) {
+        setErrorMsg(data.error || `Unable to simulate ${kind} request.`);
+        return;
+      }
+      onFeedback(
+        kind === 'deposit'
+          ? `Simulated deposit ${data.request.txId} (+${data.request.amount} demo credits) queued.`
+          : `Simulated withdrawal ${data.request.txId} (${data.request.amount} demo credits) queued.`
+      );
+      setActiveTab(kind === 'deposit' ? 'deposits' : 'withdrawals');
+      await fetchSandboxPayments();
+      await onRefresh();
+    } catch {
+      setErrorMsg('Network error generating simulated request.');
+    } finally {
+      setBusyAction(null);
     }
   };
 
-  const handleExportCsv = async () => {
-    const res = await fetch('/api/admin/export', {
-      headers: { Authorization: `Bearer ${token}` },
+  const openDecisionDialog = (
+    request: SandboxTransactionRequest,
+    action: 'approve' | 'reject' | 'cancel'
+  ) => {
+    const playerWallet = walletByUid.get(request.userUid);
+    setDecisionModal({
+      request,
+      action,
+      playerBalance: playerWallet?.demoBalance ?? request.balanceBefore ?? 0,
     });
-    if (!res.ok) return;
-    const csv = await res.text();
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'arenax-transactions-report.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    onFeedback('Exported CSV financial report.');
+    setDecisionRemark('');
+    setDecisionError('');
   };
 
-  const handleCheckRefLookup = async (e: FormEvent) => {
+  const executeDecision = async (e: FormEvent) => {
     e.preventDefault();
-    if (!refLookupInput.trim()) {
-      setRefLookupResult(null);
+    if (!decisionModal) return;
+    if (decisionModal.action === 'reject' && decisionRemark.trim().length < 4) {
+      setDecisionError('Enter a clear rejection reason (at least 4 characters).');
       return;
     }
-    const res = await fetch(
-      `/api/admin/payments/manual/check-ref?ref=${encodeURIComponent(refLookupInput.trim())}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    if (res.ok) {
-      const data = (await res.json()) as DuplicateRefCheckResult;
-      setRefLookupResult(data);
-    }
-  };
 
-  const handleSimulateManualSubmission = async (simulateDuplicate: boolean) => {
-    setBusyAction(simulateDuplicate ? 'sim_dup' : 'sim_new');
-    setManualError('');
+    setBusyAction(decisionModal.request.id);
+    setDecisionError('');
     try {
-      const res = await fetch('/api/admin/payments/manual/simulate', {
+      const res = await fetch(`/api/admin/sandbox/requests/${decisionModal.request.id}/decision`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ simulateDuplicate }),
+        body: JSON.stringify({
+          action: decisionModal.action,
+          remark: decisionRemark.trim(),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setManualError(data.error || 'Unable to create simulated submission.');
+        setDecisionError(data.error || 'Unable to process request decision.');
         return;
       }
-      onFeedback(
-        simulateDuplicate
-          ? `Simulated duplicate UTR (${data.submission.normalizedRef}) queued with duplicate flag.`
-          : `Simulated manual QR payment (${data.submission.normalizedRef}) added to verification queue.`
-      );
-      await fetchManualData();
+
+      if (data.request && data.wallet) {
+        void decideSandboxRequestInFirestore({
+          updatedRequest: data.request,
+          nextDemoBalance: data.wallet.demoBalance,
+          nextDemoRewardsBalance: data.wallet.demoRewardsBalance,
+        }).catch(() => undefined);
+      }
+
+      const verb =
+        decisionModal.action === 'approve'
+          ? 'Approved'
+          : decisionModal.action === 'reject'
+          ? 'Rejected'
+          : 'Cancelled';
+      onFeedback(`${verb} ${decisionModal.request.txId} (${decisionModal.request.userName}).`);
+      setDecisionModal(null);
+      setDecisionRemark('');
+      await fetchSandboxPayments();
       await onRefresh();
+    } catch {
+      setDecisionError('Network error saving decision.');
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleVerifySubmission = async (
-    submissionId: string,
-    decision: 'approve' | 'reject',
-    reason?: string
-  ) => {
-    setBusyAction(submissionId);
-    setManualError('');
-    try {
-      const res = await fetch(`/api/admin/payments/manual/${submissionId}/verify`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ decision, rejectionReason: reason }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (decision === 'reject') {
-          setRejectError(data.error || 'Rejection failed.');
-        } else {
-          setManualError(data.error || 'Approval blocked.');
-        }
-        return;
-      }
-
-      onFeedback(
-        decision === 'approve'
-          ? `Verified UTR ${data.submission.normalizedRef} · Registration confirmed.`
-          : `Rejected UTR ${data.submission.normalizedRef} · Player notified.`
-      );
-      setRejectModalSub(null);
-      setRejectionReason('');
-      setRejectError('');
-      await fetchManualData();
-      await onRefresh();
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const handleSaveMerchantConfig = async (e: FormEvent) => {
+  const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
-    setCfgError('');
-    setBusyAction('merchant_cfg');
+    setBusyAction('save_settings');
+    setErrorMsg('');
     try {
-      const res = await fetch('/api/admin/payments/manual/merchant-config', {
+      const res = await fetch('/api/admin/sandbox/settings', {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          enabled: cfgEnabled,
-          merchantName: cfgMerchantName.trim(),
-          accountHolderLegalName: cfgHolderName.trim(),
-          upiVpa: cfgUpiVpa.trim(),
-          panMasked: cfgPanMasked.trim(),
-          instructions: cfgInstructions.trim(),
-          adultAgeConfirmed: cfgAdult,
-          merchantKycVerified: cfgKyc,
+          depositsEnabled,
+          withdrawalsEnabled,
+          preventDuplicatePendingWithdrawals: preventDuplicateWithdrawals,
+          minDepositCredits: Number(minDepositCredits),
+          maxDepositCredits: Number(maxDepositCredits),
+          minWithdrawalCredits: Number(minWithdrawalCredits),
+          maxWithdrawalCredits: Number(maxWithdrawalCredits),
+          depositRewardBonusPercent: Number(depositRewardBonusPercent),
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setCfgError(data.error || 'Unable to update merchant configuration.');
+        setErrorMsg(data.error || 'Unable to save sandbox settings.');
         return;
       }
-      if (data.merchantConfig) {
-        setMerchantConfig(data.merchantConfig);
-        void syncManualMerchantConfigToFirestore(data.merchantConfig).catch(() => undefined);
+      if (data.settings) {
+        setSettings(data.settings);
+        void syncSandboxSettingsToFirestore(data.settings).catch(() => undefined);
       }
-      onFeedback(
-        data.merchantConfig?.enabled
-          ? 'Manual Merchant QR Payments ENABLED for verified players.'
-          : 'Manual Merchant QR configuration saved (Disabled).'
-      );
-      await fetchManualData();
-      await onRefresh();
+      onFeedback('Sandbox payment & withdrawal settings saved.');
+      await fetchSandboxPayments();
+    } catch {
+      setErrorMsg('Network error updating sandbox settings.');
     } finally {
       setBusyAction(null);
     }
   };
 
+  const handleExportCsv = async () => {
+    const params = new URLSearchParams();
+    params.set('kind', historyKindFilter);
+    params.set('status', historyStatusFilter);
+    if (historySearch.trim()) params.set('search', historySearch.trim());
+    if (dateFrom) params.set('dateFrom', dateFrom);
+    if (dateTo) params.set('dateTo', dateTo);
+
+    const res = await fetch(`/api/admin/sandbox/export?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      setErrorMsg('Unable to export CSV report.');
+      return;
+    }
+    const csv = await res.text();
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `arenax-sandbox-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    onFeedback(`Exported ${historyRequests.length} simulated transaction rows to CSV.`);
+  };
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <div className="p-3.5 rounded bg-surface-container border border-volt/60">
-          <span className="block font-label text-[11px] text-outline">VERIFIED REVENUE</span>
-          <span className="font-mono text-headline-md text-volt tabular-nums">
-            {formatInr(stats.revenue)}
+    <div className="flex flex-col gap-5">
+      {/* Sandbox Safety Header */}
+      <div className="p-4 rounded-lg bg-[#141720] border border-tertiary/40 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span className="w-9 h-9 rounded-md bg-tertiary/15 border border-tertiary/40 flex items-center justify-center shrink-0">
+            <ShieldAlert className="w-5 h-5 text-tertiary" aria-hidden="true" />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs font-bold uppercase text-tertiary">
+                SANDBOX MODE ACTIVE
+              </span>
+              <span className="px-2 py-0.5 rounded bg-success/15 border border-success/40 font-mono text-[10px] text-success">
+                REAL MONEY DISABLED
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 mt-0.5">{SANDBOX_VIRTUAL_CURRENCY_NOTICE}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleSimulate('deposit')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#1C212E] border border-volt/50 text-volt hover:bg-volt/10 text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
+            Simulate Deposit
+          </button>
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleSimulate('withdrawal')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#1C212E] border border-tertiary/50 text-tertiary hover:bg-tertiary/10 text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
+            Simulate Withdrawal
+          </button>
+        </div>
+      </div>
+
+      {/* Simulated Transaction Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="p-3.5 rounded-lg bg-[#141720] border border-warning/40">
+          <span className="block text-[11px] font-mono text-slate-400">PENDING DEPOSITS</span>
+          <span className="font-headline text-2xl text-warning tabular-nums">
+            {stats.pendingDeposits}
           </span>
         </div>
-        <div className="p-3.5 rounded bg-surface-container border border-success/60">
-          <span className="block font-label text-[11px] text-outline">VERIFIED PASSES</span>
-          <span className="font-mono text-headline-md text-success tabular-nums">
-            {stats.completedCount}
+        <div className="p-3.5 rounded-lg bg-[#141720] border border-tertiary/40">
+          <span className="block text-[11px] font-mono text-slate-400">PENDING WITHDRAWALS</span>
+          <span className="font-headline text-2xl text-tertiary tabular-nums">
+            {stats.pendingWithdrawals}
           </span>
         </div>
-        <div className="p-3.5 rounded bg-surface-container border border-tertiary/60">
-          <span className="block font-label text-[11px] text-outline">MANUAL QUEUE</span>
-          <span className="font-mono text-headline-md text-tertiary tabular-nums">
-            {stats.manualPending}
+        <div className="p-3.5 rounded-lg bg-[#141720] border border-volt/40">
+          <span className="block text-[11px] font-mono text-slate-400">APPROVED DEPOSITS</span>
+          <span className="font-headline text-2xl text-volt tabular-nums">
+            {stats.approvedDepositsVolume.toLocaleString('en-IN')}
           </span>
+          <span className="block text-[10px] font-mono text-slate-400">Demo Credits</span>
         </div>
-        <div className="p-3.5 rounded bg-surface-container border border-warning/60">
-          <span className="block font-label text-[11px] text-outline">TOTAL PENDING</span>
-          <span className="font-mono text-headline-md text-warning tabular-nums">
-            {stats.pendingCount}
+        <div className="p-3.5 rounded-lg bg-[#141720] border border-success/40">
+          <span className="block text-[11px] font-mono text-slate-400">APPROVED WITHDRAWALS</span>
+          <span className="font-headline text-2xl text-success tabular-nums">
+            {stats.approvedWithdrawalsVolume.toLocaleString('en-IN')}
           </span>
+          <span className="block text-[10px] font-mono text-slate-400">Demo Credits</span>
         </div>
-        <div className="p-3.5 rounded bg-surface-container border border-error/60">
-          <span className="block font-label text-[11px] text-outline">FAILED / REJECTED</span>
-          <span className="font-mono text-headline-md text-error tabular-nums">
-            {stats.failedCount}
-          </span>
-        </div>
-        <div className="p-3.5 rounded bg-surface-container border border-outline-variant/60">
-          <span className="block font-label text-[11px] text-outline">REFUNDED</span>
-          <span className="font-mono text-headline-md text-on-surface tabular-nums">
-            {stats.refundedCount}
+        <div className="p-3.5 rounded-lg bg-[#141720] border border-white/10 col-span-2 lg:col-span-1">
+          <span className="block text-[11px] font-mono text-slate-400">REJECTED / CANCELLED</span>
+          <span className="font-headline text-2xl text-slate-200 tabular-nums">
+            {stats.rejectedCount + stats.cancelledCount}
           </span>
         </div>
       </div>
 
-      {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-outline-variant/40 pb-3">
+      {/* 4-Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="Admin payments and requests sections"
+        className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3"
+      >
         <button
           type="button"
-          onClick={() => setActiveTab('manual')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded font-label text-label-md border cursor-pointer ${
-            activeTab === 'manual'
-              ? 'bg-primary-container text-on-primary-container border-volt shadow-[2px_2px_0_0] shadow-tertiary'
-              : 'bg-surface-container text-on-surface-variant border-outline-variant'
+          role="tab"
+          aria-selected={activeTab === 'deposits'}
+          onClick={() => setActiveTab('deposits')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold border cursor-pointer ${
+            activeTab === 'deposits'
+              ? 'bg-volt/15 text-volt border-volt/60'
+              : 'bg-[#141720] text-slate-300 border-white/10 hover:border-white/25'
           }`}
         >
-          <QrCode className="w-4 h-4 text-tertiary" aria-hidden="true" />
-          Manual Verification Queue
-          {stats.manualPending > 0 && (
+          <ArrowDownLeft className="w-4 h-4" aria-hidden="true" />
+          Payment Requests
+          {stats.pendingDeposits > 0 && (
             <span className="px-1.5 py-0.5 rounded bg-warning text-on-warning font-mono text-[10px]">
-              {stats.manualPending}
+              {stats.pendingDeposits}
             </span>
           )}
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab('transactions')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded font-label text-label-md border cursor-pointer ${
-            activeTab === 'transactions'
-              ? 'bg-primary-container text-on-primary-container border-volt shadow-[2px_2px_0_0] shadow-tertiary'
-              : 'bg-surface-container text-on-surface-variant border-outline-variant'
+          role="tab"
+          aria-selected={activeTab === 'withdrawals'}
+          onClick={() => setActiveTab('withdrawals')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold border cursor-pointer ${
+            activeTab === 'withdrawals'
+              ? 'bg-tertiary/15 text-tertiary border-tertiary/60'
+              : 'bg-[#141720] text-slate-300 border-white/10 hover:border-white/25'
           }`}
         >
-          Transactions &amp; Refunds ({transactions.length})
+          <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+          Withdrawal Requests
+          {stats.pendingWithdrawals > 0 && (
+            <span className="px-1.5 py-0.5 rounded bg-warning text-on-warning font-mono text-[10px]">
+              {stats.pendingWithdrawals}
+            </span>
+          )}
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab('merchant')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded font-label text-label-md border cursor-pointer ${
-            activeTab === 'merchant'
-              ? 'bg-primary-container text-on-primary-container border-volt shadow-[2px_2px_0_0] shadow-tertiary'
-              : 'bg-surface-container text-on-surface-variant border-outline-variant'
+          role="tab"
+          aria-selected={activeTab === 'history'}
+          onClick={() => setActiveTab('history')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold border cursor-pointer ${
+            activeTab === 'history'
+              ? 'bg-volt/15 text-volt border-volt/60'
+              : 'bg-[#141720] text-slate-300 border-white/10 hover:border-white/25'
           }`}
         >
-          <ShieldCheck className="w-4 h-4 text-success" aria-hidden="true" />
-          Merchant QR &amp; Gateway
-          <span
-            className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${
-              merchantConfig?.enabled
-                ? 'bg-success/20 text-success'
-                : 'bg-surface-container-high text-outline'
-            }`}
-          >
-            {merchantConfig?.enabled ? 'QR ON' : 'QR OFF'}
-          </span>
+          <History className="w-4 h-4" aria-hidden="true" />
+          Transaction History ({allRequests.length})
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab('audit')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded font-label text-label-md border cursor-pointer ${
-            activeTab === 'audit'
-              ? 'bg-primary-container text-on-primary-container border-volt shadow-[2px_2px_0_0] shadow-tertiary'
-              : 'bg-surface-container text-on-surface-variant border-outline-variant'
+          role="tab"
+          aria-selected={activeTab === 'settings'}
+          onClick={() => setActiveTab('settings')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold border cursor-pointer ${
+            activeTab === 'settings'
+              ? 'bg-volt/15 text-volt border-volt/60'
+              : 'bg-[#141720] text-slate-300 border-white/10 hover:border-white/25'
           }`}
         >
-          <History className="w-4 h-4 text-tertiary" aria-hidden="true" />
-          Verification Audit Logs ({verificationLogs.length})
+          <Settings className="w-4 h-4" aria-hidden="true" />
+          Settings
         </button>
       </div>
 
-      {/* TAB 1: MANUAL PAYMENT VERIFICATION QUEUE */}
-      {activeTab === 'manual' && (
-        <div className="flex flex-col gap-4">
-          {/* Merchant Status Notice + Simulation Controls */}
-          <div className="p-4 rounded-md bg-surface-container border border-tertiary/50 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <div className="flex items-center gap-2">
-                <span className="font-label text-label-md text-tertiary">
-                  MANUAL PAYMENT MODULE STATUS:
-                </span>
-                <span
-                  className={`font-mono text-xs px-2 py-0.5 rounded ${
-                    merchantConfig?.enabled
-                      ? 'bg-success/20 text-success'
-                      : 'bg-warning/20 text-warning'
-                  }`}
-                >
-                  {merchantConfig?.enabled
-                    ? `ENABLED · ${merchantConfig.upiVpa}`
-                    : 'DISABLED BY DEFAULT'}
-                </span>
-              </div>
-              <p className="text-xs text-on-surface-variant">
-                {merchantConfig?.enabled
-                  ? 'Players can scan your verified Merchant QR and submit UTR + proof screenshots.'
-                  : 'Configure an adult (18+) KYC-verified merchant account under Merchant QR & Gateway to accept player submissions.'}
-              </p>
-            </div>
+      {errorMsg && (
+        <p role="alert" className="p-3 rounded-md bg-error/15 border border-error/50 text-xs text-error">
+          {errorMsg}
+        </p>
+      )}
 
-            <div className="flex flex-wrap items-center gap-2">
-              {!merchantConfig?.enabled && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('merchant')}
-                  className="px-3 py-1.5 rounded bg-volt text-on-volt border border-on-volt font-label text-xs cursor-pointer"
-                >
-                  Configure Merchant QR
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => void handleSimulateManualSubmission(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-high border border-tertiary text-tertiary font-label text-xs cursor-pointer disabled:opacity-50"
-              >
-                <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
-                Simulate Test Payment
-              </button>
-              <button
-                type="button"
-                disabled={busyAction !== null || manualSubmissions.length === 0}
-                onClick={() => void handleSimulateManualSubmission(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-high border border-error/60 text-error font-label text-xs cursor-pointer disabled:opacity-40"
-              >
-                <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                Simulate Duplicate UTR
-              </button>
-            </div>
-          </div>
-
-          {/* Live UTR Reference Verifier & Queue Filters */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <form
-              onSubmit={handleCheckRefLookup}
-              className="lg:col-span-6 p-3 rounded bg-surface-container border border-outline-variant/60 flex flex-col gap-2"
-            >
-              <label htmlFor="admin-utr-check" className="font-label text-xs text-tertiary">
-                TRANSACTION REFERENCE / DUPLICATE DETECTOR
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="admin-utr-check"
-                  type="text"
-                  value={refLookupInput}
-                  onChange={(e) => setRefLookupInput(e.target.value)}
-                  placeholder="Enter UTR / Ref ID to verify uniqueness..."
-                  className="flex-1 px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-sm font-mono text-on-surface"
-                />
-                <button
-                  type="submit"
-                  className="px-3.5 py-1.5 rounded bg-primary-container text-on-primary-container border border-tertiary font-label text-xs cursor-pointer"
-                >
-                  Verify Ref
-                </button>
-              </div>
-              {refLookupResult && (
-                <div
-                  className={`text-xs p-2 rounded border ${
-                    refLookupResult.isDuplicate
-                      ? 'bg-error/10 border-error/50 text-error'
-                      : 'bg-success/10 border-success/50 text-success'
-                  }`}
-                >
-                  {refLookupResult.isDuplicate
-                    ? `Duplicate detected (${refLookupResult.severity.toUpperCase()}): ${refLookupResult.matches.length} matching record(s) for ${refLookupResult.normalizedRef}.`
-                    : `Reference ${refLookupResult.normalizedRef} is unique across all manual & gateway records.`}
-                </div>
-              )}
-            </form>
-
-            <div className="lg:col-span-6 p-3 rounded bg-surface-container border border-outline-variant/60 flex flex-col gap-2">
-              <span className="font-label text-xs text-tertiary">FILTER VERIFICATION QUEUE</span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="relative">
+      {loading ? (
+        <div className="p-10 rounded-lg bg-[#141720] border border-white/10 text-center text-sm text-slate-400">
+          Loading Sandbox Payment &amp; Withdrawal queue...
+        </div>
+      ) : (
+        <>
+          {/* TAB 1: PAYMENT REQUESTS (DEPOSITS) */}
+          {activeTab === 'deposits' && (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="relative flex-1 min-w-[220px] max-w-sm">
                   <Search
-                    className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2"
+                    className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
                     type="search"
-                    value={manualSearch}
-                    onChange={(e) => setManualSearch(e.target.value)}
-                    placeholder="Search UTR, squad, IGN..."
-                    className="w-full pl-9 pr-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                    aria-label="Search deposit requests"
+                    value={depositSearch}
+                    onChange={(e) => setDepositSearch(e.target.value)}
+                    placeholder="Search TX ID, sample ref, player..."
+                    className="w-full pl-9 pr-3 py-2 rounded-md bg-[#141720] border border-white/15 text-xs text-white"
                   />
                 </div>
                 <select
-                  aria-label="Filter manual payment status"
-                  value={manualFilter}
+                  aria-label="Filter deposit request status"
+                  value={depositStatusFilter}
                   onChange={(e) =>
-                    setManualFilter(e.target.value as 'all' | ManualPaymentStatus)
+                    setDepositStatusFilter(e.target.value as 'all' | SandboxRequestStatus)
                   }
-                  className="px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                  className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-xs text-white"
                 >
-                  <option value="all">All Requests</option>
-                  <option value="pending">Pending Requests</option>
-                  <option value="verified">Verified</option>
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
                   <option value="rejected">Rejected</option>
+                  <option value="cancelled">Cancelled</option>
                 </select>
               </div>
-            </div>
-          </div>
 
-          {manualError && (
-            <p
-              role="alert"
-              className="p-3 rounded bg-error-container/20 border border-error text-sm text-error"
-            >
-              {manualError}
-            </p>
+              {depositRequests.length === 0 ? (
+                <div className="p-8 rounded-lg bg-[#141720] border border-white/10 text-center flex flex-col items-center gap-2">
+                  <Wallet className="w-7 h-7 text-volt" aria-hidden="true" />
+                  <p className="font-headline text-base text-white">No Deposit Requests Found</p>
+                  <p className="text-xs text-slate-400 max-w-md">
+                    Players can submit test deposit requests from the Wallet section, or you can click &ldquo;Simulate Deposit&rdquo; above to queue one immediately.
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-lg bg-[#141720] border border-white/10 overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-[#181C26]">
+                        <th className="py-2.5 px-4 font-mono text-tertiary">TX ID &amp; TIME</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary">PLAYER</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary">SAMPLE REF</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary text-right">TEST CREDITS</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary">DUMMY PROOF</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary">STATUS</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary text-right">ACTIONS</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/10">
+                      {depositRequests.map((req) => (
+                        <tr key={req.id} className="hover:bg-white/[0.02]">
+                          <td className="py-3 px-4 align-top">
+                            <div className="font-mono text-volt font-semibold">{req.txId}</div>
+                            <div className="font-mono text-[11px] text-slate-400">
+                              {new Date(req.createdAt).toLocaleString('en-IN')}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 align-top">
+                            <div className="font-semibold text-white">{req.userName}</div>
+                            <div className="font-mono text-[11px] text-slate-400">{req.userEmail}</div>
+                          </td>
+                          <td className="py-3 px-4 align-top font-mono text-tertiary">
+                            {req.reference}
+                          </td>
+                          <td className="py-3 px-4 align-top text-right font-mono text-volt font-semibold tabular-nums">
+                            +{req.amount.toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-3 px-4 align-top">
+                            {req.screenshotUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => setInspectScreenshot(req)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 hover:border-tertiary text-tertiary cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                View Slip
+                              </button>
+                            ) : (
+                              <span className="text-slate-500">None</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 align-top">
+                            <SandboxStatusPill status={req.status} />
+                            {req.adminRemark && (
+                              <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+                                {req.adminRemark}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 align-top text-right">
+                            {req.status === 'pending' ? (
+                              <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openDecisionDialog(req, 'approve')}
+                                  className="px-2.5 py-1 rounded bg-success text-on-success font-semibold cursor-pointer"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openDecisionDialog(req, 'reject')}
+                                  className="px-2.5 py-1 rounded bg-[#1C212E] border border-error/50 text-error font-semibold cursor-pointer"
+                                >
+                                  Reject
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openDecisionDialog(req, 'cancel')}
+                                  className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-300 font-semibold cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="font-mono text-[11px] text-slate-500">
+                                {req.reviewedBy || 'Reviewed'}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           )}
 
-          {/* Manual Submissions Queue */}
-          {filteredManual.length === 0 ? (
-            <div className="p-8 rounded-md bg-surface-container border border-outline-variant/50 text-center flex flex-col items-center gap-2">
-              <QrCode className="w-7 h-7 text-tertiary" aria-hidden="true" />
-              <p className="font-title text-title-md text-on-surface">
-                No Manual Payment Requests Yet
-              </p>
-              <p className="text-sm text-on-surface-variant max-w-md">
-                Use &ldquo;Simulate Test Payment&rdquo; above or enable Merchant QR in Merchant Config so players can submit UTR proofs.
-              </p>
+          {/* TAB 2: WITHDRAWAL REQUESTS */}
+          {activeTab === 'withdrawals' && (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="relative flex-1 min-w-[220px] max-w-sm">
+                  <Search
+                    className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    aria-label="Search withdrawal requests"
+                    value={withdrawalSearch}
+                    onChange={(e) => setWithdrawalSearch(e.target.value)}
+                    placeholder="Search Request ID, player, note..."
+                    className="w-full pl-9 pr-3 py-2 rounded-md bg-[#141720] border border-white/15 text-xs text-white"
+                  />
+                </div>
+                <select
+                  aria-label="Filter withdrawal status"
+                  value={withdrawalStatusFilter}
+                  onChange={(e) =>
+                    setWithdrawalStatusFilter(e.target.value as 'all' | SandboxRequestStatus)
+                  }
+                  className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-xs text-white"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              {withdrawalRequests.length === 0 ? (
+                <div className="p-8 rounded-lg bg-[#141720] border border-white/10 text-center flex flex-col items-center gap-2">
+                  <ArrowUpRight className="w-7 h-7 text-tertiary" aria-hidden="true" />
+                  <p className="font-headline text-base text-white">No Withdrawal Requests Found</p>
+                  <p className="text-xs text-slate-400 max-w-md">
+                    Simulated test credit withdrawal requests appear here for admin review. Click &ldquo;Simulate Withdrawal&rdquo; above to test this workflow.
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-lg bg-[#141720] border border-white/10 overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-[#181C26]">
+                        <th className="py-2.5 px-4 font-mono text-tertiary">REQUEST ID &amp; DATE</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary">PLAYER &amp; DEMO BAL</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary">NOTE</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary text-right">REQUESTED</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary">STATUS &amp; REMARKS</th>
+                        <th className="py-2.5 px-4 font-mono text-tertiary text-right">ACTIONS</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/10">
+                      {withdrawalRequests.map((req) => {
+                        const playerWallet = walletByUid.get(req.userUid);
+                        const currentDemoBal = playerWallet?.demoBalance ?? req.balanceBefore ?? 0;
+                        const exceedsBalance =
+                          req.status === 'pending' && req.amount > currentDemoBal;
+
+                        return (
+                          <tr key={req.id} className="hover:bg-white/[0.02]">
+                            <td className="py-3 px-4 align-top">
+                              <div className="font-mono text-tertiary font-semibold">{req.txId}</div>
+                              <div className="font-mono text-[11px] text-slate-400">
+                                {new Date(req.createdAt).toLocaleString('en-IN')}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 align-top">
+                              <div className="font-semibold text-white">{req.userName}</div>
+                              <div className="font-mono text-[11px] text-slate-400">
+                                {req.userEmail}
+                              </div>
+                              <div className="font-mono text-[11px] text-volt mt-0.5 tabular-nums">
+                                Available: {currentDemoBal.toLocaleString('en-IN')} Credits
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 align-top text-slate-300 max-w-xs">
+                              {req.note || 'Sandbox test withdrawal'}
+                              {exceedsBalance && (
+                                <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-error/15 border border-error/40 text-[10px] font-mono text-error">
+                                  <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                                  Exceeds Available Balance
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 align-top text-right font-mono text-tertiary font-semibold tabular-nums">
+                              -{req.amount.toLocaleString('en-IN')}
+                            </td>
+                            <td className="py-3 px-4 align-top">
+                              <SandboxStatusPill status={req.status} />
+                              {req.adminRemark && (
+                                <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+                                  {req.adminRemark}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 align-top text-right">
+                              {req.status === 'pending' ? (
+                                <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={exceedsBalance}
+                                    onClick={() => openDecisionDialog(req, 'approve')}
+                                    title={
+                                      exceedsBalance
+                                        ? 'Blocked: exceeds available demo balance'
+                                        : 'Approve simulated withdrawal'
+                                    }
+                                    className="px-2.5 py-1 rounded bg-success text-on-success font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openDecisionDialog(req, 'reject')}
+                                    className="px-2.5 py-1 rounded bg-[#1C212E] border border-error/50 text-error font-semibold cursor-pointer"
+                                  >
+                                    Reject
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openDecisionDialog(req, 'cancel')}
+                                    className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-300 font-semibold cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="font-mono text-[11px] text-slate-500">
+                                  {req.reviewedBy || 'Reviewed'}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="rounded-md bg-surface-container border border-outline-variant/60 overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-outline-variant/50 bg-surface-container-low">
-                    <th className="py-2.5 px-4 font-label text-xs text-tertiary">UTR / REF ID</th>
-                    <th className="py-2.5 px-4 font-label text-xs text-tertiary">SQUAD &amp; EVENT</th>
-                    <th className="py-2.5 px-4 font-label text-xs text-tertiary text-right">AMOUNT</th>
-                    <th className="py-2.5 px-4 font-label text-xs text-tertiary">PROOF</th>
-                    <th className="py-2.5 px-4 font-label text-xs text-tertiary">STATUS</th>
-                    <th className="py-2.5 px-4 font-label text-xs text-tertiary text-right">DECISION</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant/30">
-                  {filteredManual.map((sub) => {
-                    const isBlockingDup = sub.duplicateCheck?.severity === 'blocking';
-                    const isWarningDup = sub.duplicateCheck?.severity === 'warning';
-                    return (
-                      <tr key={sub.id}>
-                        <td className="py-3 px-4 align-top">
-                          <div className="font-mono text-xs text-tertiary font-semibold">
-                            {sub.normalizedRef}
-                          </div>
-                          <div className="font-mono text-[11px] text-outline">
-                            {new Date(sub.createdAt).toLocaleString('en-IN')}
-                          </div>
-                          {isBlockingDup && (
-                            <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-error/20 border border-error/60 text-error font-mono text-[10px]">
-                              <AlertTriangle className="w-3 h-3" aria-hidden="true" />
-                              DUPLICATE UTR BLOCKED ({sub.duplicateCheck?.matches.length})
-                            </span>
-                          )}
-                          {isWarningDup && !isBlockingDup && (
-                            <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning/20 text-warning font-mono text-[10px]">
-                              Previously Rejected UTR
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 align-top">
-                          <div className="text-sm font-semibold text-on-surface">{sub.squadName}</div>
-                          <div className="font-mono text-[11px] text-outline">
-                            {sub.captainIgn} · {sub.playerUid}
-                          </div>
-                          <div className="text-xs text-on-surface-variant">{sub.tournamentTitle}</div>
-                        </td>
-                        <td className="py-3 px-4 align-top text-right font-mono text-sm text-volt tabular-nums">
-                          {formatInr(sub.submittedAmountInr)}
-                        </td>
-                        <td className="py-3 px-4 align-top">
-                          <button
-                            type="button"
-                            onClick={() => setInspectProof(sub)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-xs text-tertiary hover:border-tertiary cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                            View Proof
-                          </button>
-                        </td>
-                        <td className="py-3 px-4 align-top">
-                          <span
-                            className={`inline-flex items-center gap-1 font-label text-xs ${
-                              sub.status === 'verified'
-                                ? 'text-success'
-                                : sub.status === 'rejected'
-                                ? 'text-error'
-                                : 'text-warning'
-                            }`}
-                          >
-                            {sub.status === 'verified' && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
-                            {sub.status === 'pending' && <Clock className="w-3.5 h-3.5" aria-hidden="true" />}
-                            {sub.status === 'rejected' && <XCircle className="w-3.5 h-3.5" aria-hidden="true" />}
-                            {getManualStatusLabel(sub.status)}
-                          </span>
-                          {sub.rejectionReason && (
-                            <div className="text-[11px] text-error mt-0.5 max-w-xs">
-                              {sub.rejectionReason}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 align-top text-right">
-                          {sub.status === 'pending' ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={busyAction === sub.id || isBlockingDup}
-                                onClick={() => void handleVerifySubmission(sub.id, 'approve')}
-                                title={
-                                  isBlockingDup
-                                    ? 'Approval blocked: duplicate UTR detected'
-                                    : 'Verify UTR & confirm squad registration'
-                                }
-                                className="px-2.5 py-1 rounded bg-success text-on-success font-label text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busyAction === sub.id}
-                                onClick={() => {
-                                  setRejectModalSub(sub);
-                                  setRejectionReason(
-                                    isBlockingDup
-                                      ? `Duplicate transaction reference ${sub.normalizedRef} already used.`
-                                      : ''
-                                  );
-                                  setRejectError('');
-                                }}
-                                className="px-2.5 py-1 rounded bg-surface-container-high border border-error/60 text-error font-label text-xs cursor-pointer"
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="font-mono text-[11px] text-outline">
-                              {sub.reviewedByName || 'Reviewed'}
-                            </span>
-                          )}
+          )}
+
+          {/* TAB 3: TRANSACTION HISTORY + CSV EXPORT + AUDIT LOGS */}
+          {activeTab === 'history' && (
+            <div className="flex flex-col gap-5">
+              <div className="p-4 rounded-lg bg-[#141720] border border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+                <div className="lg:col-span-2 flex flex-col gap-1">
+                  <label htmlFor="sbx-hist-search" className="text-[11px] font-mono text-slate-400">
+                    SEARCH TRANSACTIONS
+                  </label>
+                  <input
+                    id="sbx-hist-search"
+                    type="search"
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                    placeholder="TX ID, player, ref, remark..."
+                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="sbx-hist-type" className="text-[11px] font-mono text-slate-400">
+                    TYPE
+                  </label>
+                  <select
+                    id="sbx-hist-type"
+                    value={historyKindFilter}
+                    onChange={(e) =>
+                      setHistoryKindFilter(e.target.value as 'all' | SandboxRequestKind)
+                    }
+                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                  >
+                    <option value="all">All Types</option>
+                    <option value="deposit">Deposits</option>
+                    <option value="withdrawal">Withdrawals</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="sbx-hist-status" className="text-[11px] font-mono text-slate-400">
+                    STATUS
+                  </label>
+                  <select
+                    id="sbx-hist-status"
+                    value={historyStatusFilter}
+                    onChange={(e) =>
+                      setHistoryStatusFilter(e.target.value as 'all' | SandboxRequestStatus)
+                    }
+                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="sbx-date-from" className="text-[11px] font-mono text-slate-400">
+                    FROM DATE
+                  </label>
+                  <input
+                    id="sbx-date-from"
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="sbx-date-to" className="text-[11px] font-mono text-slate-400">
+                    TO DATE
+                  </label>
+                  <input
+                    id="sbx-date-to"
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-slate-400">
+                  Showing {historyRequests.length} of {allRequests.length} simulated sandbox records
+                </span>
+                <div className="flex items-center gap-2">
+                  {(historySearch ||
+                    historyKindFilter !== 'all' ||
+                    historyStatusFilter !== 'all' ||
+                    dateFrom ||
+                    dateTo) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHistorySearch('');
+                        setHistoryKindFilter('all');
+                        setHistoryStatusFilter('all');
+                        setDateFrom('');
+                        setDateTo('');
+                      }}
+                      className="px-3 py-1.5 rounded-md bg-[#1C212E] border border-white/15 text-xs text-slate-200 cursor-pointer"
+                    >
+                      Reset Filters
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleExportCsv()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-volt text-on-volt font-semibold text-xs cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    Export CSV
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-[#141720] border border-white/10 overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-white/10 bg-[#181C26]">
+                      <th className="py-2.5 px-4 font-mono text-tertiary">TX ID</th>
+                      <th className="py-2.5 px-4 font-mono text-tertiary">TYPE</th>
+                      <th className="py-2.5 px-4 font-mono text-tertiary">PLAYER</th>
+                      <th className="py-2.5 px-4 font-mono text-tertiary">REFERENCE</th>
+                      <th className="py-2.5 px-4 font-mono text-tertiary text-right">DEMO CREDITS</th>
+                      <th className="py-2.5 px-4 font-mono text-tertiary">STATUS</th>
+                      <th className="py-2.5 px-4 font-mono text-tertiary">ADMIN REMARKS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10">
+                    {historyRequests.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-8 text-center text-slate-400">
+                          No simulated transactions match your current filters.
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    ) : (
+                      historyRequests.map((req) => (
+                        <tr key={req.id} className="hover:bg-white/[0.02]">
+                          <td className="py-2.5 px-4 align-top">
+                            <div className="font-mono text-tertiary">{req.txId}</div>
+                            <div className="font-mono text-[10px] text-slate-500">
+                              {new Date(req.createdAt).toLocaleString('en-IN')}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-4 align-top uppercase font-mono">
+                            <span
+                              className={
+                                req.kind === 'deposit' ? 'text-volt' : 'text-tertiary'
+                              }
+                            >
+                              {req.kind}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 align-top">
+                            <div className="text-white font-medium">{req.userName}</div>
+                            <div className="font-mono text-[10px] text-slate-400">{req.userEmail}</div>
+                          </td>
+                          <td className="py-2.5 px-4 align-top font-mono text-slate-300">
+                            {req.reference}
+                          </td>
+                          <td className="py-2.5 px-4 align-top text-right font-mono tabular-nums text-white">
+                            {req.kind === 'deposit' ? '+' : '-'}
+                            {req.amount.toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-2.5 px-4 align-top">
+                            <SandboxStatusPill status={req.status} />
+                          </td>
+                          <td className="py-2.5 px-4 align-top text-slate-300 max-w-xs">
+                            {req.adminRemark || '—'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Immutable Sandbox Audit Trail */}
+              <div className="rounded-lg bg-[#141720] border border-white/10 p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-volt" aria-hidden="true" />
+                    <h3 className="font-headline text-sm text-white">
+                      Payment &amp; Withdrawal Audit Logs ({auditLogs.length})
+                    </h3>
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-400">IMMUTABLE TRAIL</span>
+                </div>
+                <div className="max-h-56 overflow-y-auto divide-y divide-white/10 text-xs">
+                  {auditLogs.length === 0 ? (
+                    <p className="py-4 text-center text-slate-400">
+                      No sandbox payment audit entries recorded yet.
+                    </p>
+                  ) : (
+                    auditLogs.slice(0, 25).map((entry) => (
+                      <div key={entry.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-mono text-volt">{entry.action}</span>{' '}
+                          <span className="font-mono text-tertiary">({entry.targetId})</span>{' '}
+                          <span className="text-slate-300">— {entry.detail}</span>
+                        </div>
+                        <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                          {entry.actorEmail} · {new Date(entry.createdAt).toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           )}
-        </div>
-      )}
 
-      {/* TAB 2: ALL TRANSACTIONS & REFUNDS */}
-      {activeTab === 'transactions' && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
-              <div className="relative">
-                <Search
-                  className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  aria-label="Search payment transactions"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search Ref ID, squad, event..."
-                  className="w-full pl-9 pr-3 py-2 rounded bg-surface-container border border-outline-variant text-sm text-on-surface"
-                />
-              </div>
-              <select
-                aria-label="Filter status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as 'all' | PaymentStatus)}
-                className="px-3 py-2 rounded bg-surface-container border border-outline-variant text-sm text-on-surface"
-              >
-                <option value="all">All Statuses</option>
-                <option value="success">Verified &amp; Confirmed</option>
-                <option value="pending">Pending Verification</option>
-                <option value="failed">Failed / Rejected</option>
-                <option value="cancelled">Cancelled</option>
-                <option value="refund_requested">Refund Requested</option>
-                <option value="refunded">Refunded</option>
-              </select>
-              <select
-                aria-label="Filter payment method"
-                value={methodFilter}
-                onChange={(e) => setMethodFilter(e.target.value as 'all' | PaymentMethod)}
-                className="px-3 py-2 rounded bg-surface-container border border-outline-variant text-sm text-on-surface"
-              >
-                <option value="all">All Methods</option>
-                <option value="manual_qr">Manual UPI QR</option>
-                <option value="upi">UPI</option>
-                <option value="qr">UPI QR Code</option>
-                <option value="wallet">ArenaX Wallet</option>
-                <option value="debit_card">Debit Card</option>
-                <option value="credit_card">Credit Card</option>
-                <option value="net_banking">Net Banking</option>
-              </select>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-primary-container text-on-primary-container border border-tertiary font-label text-label-md whitespace-nowrap cursor-pointer"
-            >
-              <Download className="w-4 h-4" aria-hidden="true" />
-              Export CSV Report
-            </button>
-          </div>
-
-          <div className="rounded-md bg-surface-container border border-outline-variant/50 overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-outline-variant/50 bg-surface-container-low">
-                  <th className="py-2.5 px-4 font-label text-xs text-tertiary">REF ID</th>
-                  <th className="py-2.5 px-4 font-label text-xs text-tertiary">SQUAD / PLAYER</th>
-                  <th className="py-2.5 px-4 font-label text-xs text-tertiary">TOURNAMENT</th>
-                  <th className="py-2.5 px-4 font-label text-xs text-tertiary">METHOD</th>
-                  <th className="py-2.5 px-4 font-label text-xs text-tertiary text-right">INR</th>
-                  <th className="py-2.5 px-4 font-label text-xs text-tertiary">STATUS</th>
-                  <th className="py-2.5 px-4 font-label text-xs text-tertiary text-right">REFUND</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/30">
-                {filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-8 text-center text-sm text-outline">
-                      No matching payment transactions recorded.
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((tx) => (
-                    <tr key={tx.id}>
-                      <td className="py-2.5 px-4 font-mono text-xs text-tertiary">{tx.referenceId}</td>
-                      <td className="py-2.5 px-4">
-                        <div className="text-sm font-semibold text-on-surface">{tx.squadName}</div>
-                        <div className="font-mono text-[11px] text-outline">
-                          {tx.captainIgn} · {tx.playerUid}
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-4 text-sm text-on-surface-variant">{tx.tournamentTitle}</td>
-                      <td className="py-2.5 px-4 text-xs text-on-surface-variant">
-                        {getPaymentMethodLabel(tx.method)}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono text-sm text-volt tabular-nums">
-                        {formatInr(tx.breakdown.totalPayableInr)}
-                      </td>
-                      <td className="py-2.5 px-4">
-                        <StatusBadge status={tx.status} />
-                      </td>
-                      <td className="py-2.5 px-4 text-right">
-                        {tx.status === 'refund_requested' ? (
-                          <div className="inline-flex gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setConfirmRefund({ tx, decision: 'approve' })}
-                              className="px-2.5 py-1 rounded bg-success text-on-success font-label text-xs cursor-pointer"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmRefund({ tx, decision: 'reject' })}
-                              className="px-2.5 py-1 rounded bg-surface-container-high border border-error/60 text-error font-label text-xs cursor-pointer"
-                            >
-                              Decline
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="font-mono text-xs text-outline">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: MERCHANT QR & GATEWAY CONFIG */}
-      {activeTab === 'merchant' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Manual Merchant QR Setup (Disabled by Default) */}
-          <form
-            onSubmit={handleSaveMerchantConfig}
-            className="p-4 rounded-md bg-surface-container border-2 border-tertiary/60 flex flex-col gap-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-tertiary" aria-hidden="true" />
-                <span className="font-label text-label-md text-tertiary">
-                  MANUAL MERCHANT QR CONFIGURATION
-                </span>
-              </div>
-              <span
-                className={`font-mono text-[11px] px-2 py-0.5 rounded ${
-                  cfgEnabled ? 'bg-success/20 text-success' : 'bg-surface-container-high text-outline'
-                }`}
-              >
-                {cfgEnabled ? 'ENABLED' : 'DISABLED BY DEFAULT'}
-              </span>
-            </div>
-
-            <p className="text-xs text-on-surface-variant">
-              Manual UPI QR verification remains disabled until an eligible adult (18+) administrator configures a KYC-verified merchant account. Fixed tournament hosting fees only — no wagering or player-funded cash pools.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="cfg-merchant-name" className="font-label text-xs text-on-surface-variant">
-                  MERCHANT DISPLAY NAME
-                </label>
-                <input
-                  id="cfg-merchant-name"
-                  type="text"
-                  value={cfgMerchantName}
-                  onChange={(e) => setCfgMerchantName(e.target.value)}
-                  placeholder="e.g. ArenaX Esports Events"
-                  className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label htmlFor="cfg-holder-name" className="font-label text-xs text-on-surface-variant">
-                  LEGAL HOLDER (18+ / BUSINESS)
-                </label>
-                <input
-                  id="cfg-holder-name"
-                  type="text"
-                  value={cfgHolderName}
-                  onChange={(e) => setCfgHolderName(e.target.value)}
-                  placeholder="Verified adult or business name"
-                  className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label htmlFor="cfg-upi-vpa" className="font-label text-xs text-on-surface-variant">
-                  VERIFIED MERCHANT UPI ID
-                </label>
-                <input
-                  id="cfg-upi-vpa"
-                  type="text"
-                  value={cfgUpiVpa}
-                  onChange={(e) => setCfgUpiVpa(e.target.value)}
-                  placeholder="e.g. arenax.events@okicici"
-                  className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm font-mono text-on-surface"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label htmlFor="cfg-pan" className="font-label text-xs text-on-surface-variant">
-                  MASKED PAN / KYC REF (INTERNAL)
-                </label>
-                <input
-                  id="cfg-pan"
-                  type="text"
-                  value={cfgPanMasked}
-                  onChange={(e) => setCfgPanMasked(e.target.value)}
-                  placeholder="e.g. AABCA****5"
-                  className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm font-mono text-on-surface"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label htmlFor="cfg-instructions" className="font-label text-xs text-on-surface-variant">
-                PLAYER PAYMENT INSTRUCTIONS
-              </label>
-              <textarea
-                id="cfg-instructions"
-                rows={3}
-                value={cfgInstructions}
-                onChange={(e) => setCfgInstructions(e.target.value)}
-                className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-xs text-on-surface"
-              />
-            </div>
-
-            <div className="flex flex-col gap-2 p-3 rounded bg-surface-container-low border border-outline-variant/50 text-xs">
-              <label className="flex items-start gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={cfgAdult}
-                  onChange={(e) => setCfgAdult(e.target.checked)}
-                  className="mt-0.5 rounded border-outline-variant bg-surface-container-lowest text-volt"
-                />
-                <span>I confirm I am an eligible adult (18+) authorized administrator.</span>
-              </label>
-              <label className="flex items-start gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={cfgKyc}
-                  onChange={(e) => setCfgKyc(e.target.checked)}
-                  className="mt-0.5 rounded border-outline-variant bg-surface-container-lowest text-volt"
-                />
-                <span>Merchant bank / UPI account KYC verification is complete.</span>
-              </label>
-              <label className="flex items-start gap-2 cursor-pointer font-semibold text-volt">
-                <input
-                  type="checkbox"
-                  checked={cfgEnabled}
-                  onChange={(e) => setCfgEnabled(e.target.checked)}
-                  className="mt-0.5 rounded border-outline-variant bg-surface-container-lowest text-volt"
-                />
-                <span>Enable Manual Merchant QR Payments on Checkout</span>
-              </label>
-            </div>
-
-            {cfgError && (
-              <p role="alert" className="text-xs text-error bg-error/10 border border-error/40 p-2 rounded">
-                {cfgError}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busyAction === 'merchant_cfg'}
-              className="self-end px-4 py-2 rounded bg-volt text-on-volt border-2 border-on-volt font-label text-label-md cursor-pointer disabled:opacity-50"
-            >
-              {busyAction === 'merchant_cfg' ? 'Saving...' : 'Save Merchant QR Settings'}
-            </button>
-          </form>
-
-          {/* Super Admin Razorpay Hosted Gateway Config */}
-          {gatewayConfig && (
-            <div className="flex flex-col gap-4">
-              <div className="p-4 rounded-md bg-surface-container border border-primary-container/60 flex flex-col gap-2.5">
+          {/* TAB 4: SANDBOX SETTINGS */}
+          {activeTab === 'settings' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Locked Sandbox Safety Guards */}
+              <div className="lg:col-span-5 p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-3">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-success" aria-hidden="true" />
-                  <span className="font-label text-label-md text-tertiary">
-                    ADULT / VERIFIED BUSINESS GATEWAY COMPLIANCE
-                  </span>
+                  <Lock className="w-4 h-4 text-volt" aria-hidden="true" />
+                  <h3 className="font-headline text-base text-white">Sandbox Safety Locks</h3>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-outline">Business Entity</span>
-                  <span className="text-on-surface">{gatewayConfig.businessEntityName}</span>
+                <p className="text-xs text-slate-400">
+                  Real-money capabilities are permanently disabled in Sandbox Mode to keep testing safe and compliant.
+                </p>
+
+                <div className="flex flex-col gap-2 text-xs">
+                  {[
+                    { label: 'Real-Money Payments', status: 'DISABLED' },
+                    { label: 'Paid Tournament Entry Fees', status: 'DISABLED (FREE ENTRY ₹0)' },
+                    { label: 'Cash / Bank / UPI Withdrawals', status: 'DISABLED' },
+                    { label: 'Live Payment Gateways', status: 'DISABLED' },
+                  ].map((guard) => (
+                    <div
+                      key={guard.label}
+                      className="p-3 rounded-md bg-[#0E1016] border border-white/10 flex items-center justify-between gap-2"
+                    >
+                      <span className="text-slate-200 font-medium">{guard.label}</span>
+                      <span className="px-2 py-0.5 rounded bg-error/15 border border-error/40 font-mono text-[10px] text-error">
+                        {guard.status}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-outline">Razorpay Mode</span>
-                  <span className="font-mono text-volt uppercase">{gatewayConfig.mode}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-outline">Card/UPI PIN Storage</span>
-                  <span className="inline-flex items-center gap-1 text-success">
-                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    Zero Storage (Hosted Only)
-                  </span>
-                </div>
-                <p className="text-xs text-outline pt-1 border-t border-outline-variant/40">
-                  Permitted fixed registration/event hosting fees only. No betting, wagering, or player-funded cash pools.
+
+                <p className="text-[11px] font-mono text-slate-500">
+                  Last updated by {settings.updatedBy} ·{' '}
+                  {new Date(settings.updatedAt).toLocaleString('en-IN')}
                 </p>
               </div>
 
-              <div className="p-4 rounded-md bg-surface-container border border-tertiary/50 flex flex-col gap-2">
-                <span className="font-label text-label-md text-volt">
-                  ACTIVE HOSTED CHECKOUT METHODS
-                </span>
-                {(['upi', 'qr', 'debit_card', 'credit_card', 'net_banking'] as PaymentMethod[]).map(
-                  (m) => (
-                    <label
-                      key={m}
-                      className="flex items-center justify-between p-2 rounded bg-surface-container-low border border-outline-variant/40 cursor-pointer"
-                    >
-                      <span className="text-sm text-on-surface">{getPaymentMethodLabel(m)}</span>
-                      <input
-                        type="checkbox"
-                        checked={gatewayConfig.enabledMethods[m]}
-                        onChange={() => toggleMethod(m)}
-                        className="rounded border-outline-variant bg-surface-container-lowest text-volt"
-                      />
+              {/* Editable Test Credit Controls */}
+              <form
+                onSubmit={handleSaveSettings}
+                className="lg:col-span-7 p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-4"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="font-headline text-base text-white">
+                    Demo Credit &amp; Request Rules
+                  </h3>
+                  <span className="font-mono text-[11px] text-tertiary">VIRTUAL CREDITS ONLY</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <label className="flex items-center justify-between p-3 rounded-md bg-[#0E1016] border border-white/10 cursor-pointer">
+                    <span className="text-slate-200 font-medium">Allow Simulated Deposits</span>
+                    <input
+                      type="checkbox"
+                      checked={depositsEnabled}
+                      onChange={(e) => setDepositsEnabled(e.target.checked)}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between p-3 rounded-md bg-[#0E1016] border border-white/10 cursor-pointer">
+                    <span className="text-slate-200 font-medium">Allow Simulated Withdrawals</span>
+                    <input
+                      type="checkbox"
+                      checked={withdrawalsEnabled}
+                      onChange={(e) => setWithdrawalsEnabled(e.target.checked)}
+                    />
+                  </label>
+                </div>
+
+                <label className="flex items-center justify-between p-3 rounded-md bg-[#0E1016] border border-white/10 cursor-pointer text-xs">
+                  <div>
+                    <span className="text-slate-200 font-medium">
+                      Block Duplicate Pending Withdrawals
+                    </span>
+                    <p className="text-[11px] text-slate-400">
+                      Prevent players from submitting another withdrawal while one is pending review.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={preventDuplicateWithdrawals}
+                    onChange={(e) => setPreventDuplicateWithdrawals(e.target.checked)}
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="sbx-min-dep" className="text-slate-300 font-medium">
+                      Min Deposit Credits
                     </label>
-                  )
-                )}
-              </div>
+                    <input
+                      id="sbx-min-dep"
+                      type="number"
+                      min={10}
+                      max={10000}
+                      value={minDepositCredits}
+                      onChange={(e) => setMinDepositCredits(Number(e.target.value))}
+                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="sbx-max-dep" className="text-slate-300 font-medium">
+                      Max Deposit Credits
+                    </label>
+                    <input
+                      id="sbx-max-dep"
+                      type="number"
+                      min={50}
+                      max={100000}
+                      value={maxDepositCredits}
+                      onChange={(e) => setMaxDepositCredits(Number(e.target.value))}
+                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="sbx-bonus" className="text-slate-300 font-medium">
+                      Demo Rewards Bonus (%)
+                    </label>
+                    <input
+                      id="sbx-bonus"
+                      type="number"
+                      min={0}
+                      max={50}
+                      value={depositRewardBonusPercent}
+                      onChange={(e) => setDepositRewardBonusPercent(Number(e.target.value))}
+                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="sbx-min-wdr" className="text-slate-300 font-medium">
+                      Min Withdrawal Credits
+                    </label>
+                    <input
+                      id="sbx-min-wdr"
+                      type="number"
+                      min={10}
+                      max={10000}
+                      value={minWithdrawalCredits}
+                      onChange={(e) => setMinWithdrawalCredits(Number(e.target.value))}
+                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="sbx-max-wdr" className="text-slate-300 font-medium">
+                      Max Withdrawal Credits
+                    </label>
+                    <input
+                      id="sbx-max-wdr"
+                      type="number"
+                      min={50}
+                      max={100000}
+                      value={maxWithdrawalCredits}
+                      onChange={(e) => setMaxWithdrawalCredits(Number(e.target.value))}
+                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={busyAction === 'save_settings'}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-md bg-volt text-on-volt font-semibold text-xs cursor-pointer disabled:opacity-50"
+                  >
+                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                    {busyAction === 'save_settings' ? 'Saving...' : 'Save Sandbox Rules'}
+                  </button>
+                </div>
+              </form>
             </div>
           )}
-        </div>
+        </>
       )}
 
-      {/* TAB 4: VERIFICATION AUDIT LOGS */}
-      {activeTab === 'audit' && (
-        <div className="rounded-md bg-surface-container border border-outline-variant/60 overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-outline-variant/50 bg-surface-container-low">
-                <th className="py-2.5 px-4 font-label text-xs text-tertiary">TIMESTAMP</th>
-                <th className="py-2.5 px-4 font-label text-xs text-tertiary">ACTION</th>
-                <th className="py-2.5 px-4 font-label text-xs text-tertiary">REF / UTR</th>
-                <th className="py-2.5 px-4 font-label text-xs text-tertiary">ACTOR</th>
-                <th className="py-2.5 px-4 font-label text-xs text-tertiary">DETAILS</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/30">
-              {verificationLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-8 text-center text-sm text-outline">
-                    No manual payment verification audit events recorded yet.
-                  </td>
-                </tr>
-              ) : (
-                verificationLogs.map((log) => (
-                  <tr key={log.id}>
-                    <td className="py-2.5 px-4 font-mono text-xs text-outline whitespace-nowrap">
-                      {new Date(log.timestamp).toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-2.5 px-4 font-mono text-xs text-volt">{log.action}</td>
-                    <td className="py-2.5 px-4 font-mono text-xs text-tertiary">
-                      {log.transactionRef}
-                    </td>
-                    <td className="py-2.5 px-4 text-xs text-on-surface">
-                      {log.actorName}{' '}
-                      <span className="font-mono text-[10px] text-outline">({log.actorRole})</span>
-                    </td>
-                    <td className="py-2.5 px-4 text-xs text-on-surface-variant">{log.details}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Refund Confirmation Modal */}
-      {confirmRefund && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
-        >
-          <div className="max-w-md w-full rounded-lg bg-surface-container border-2 border-tertiary p-5 flex flex-col gap-4">
-            <h3 className="font-headline text-title-lg text-on-surface">
-              {confirmRefund.decision === 'approve' ? 'Approve INR Refund?' : 'Decline Refund?'}
-            </h3>
-            <p className="text-sm text-on-surface-variant">
-              Ref <span className="font-mono text-tertiary">{confirmRefund.tx.referenceId}</span> ·{' '}
-              {confirmRefund.tx.squadName} ({formatInr(confirmRefund.tx.breakdown.totalPayableInr)}).
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmRefund(null)}
-                className="px-4 py-2 rounded bg-surface-container-high text-on-surface font-label text-label-md cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={executeRefund}
-                className="px-4 py-2 rounded bg-volt text-on-volt font-label text-label-md cursor-pointer"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Proof Inspection Lightbox */}
-      {inspectProof && (
+      {/* Dummy Proof Preview Modal */}
+      {inspectScreenshot && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Inspect manual payment proof"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+          aria-label="Inspect dummy deposit screenshot"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
         >
-          <div className="max-w-lg w-full rounded-lg bg-surface-container border-2 border-tertiary p-4 flex flex-col gap-3">
+          <div className="w-full max-w-md rounded-lg bg-[#141720] border border-tertiary/60 p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-tertiary">
-                UTR: {inspectProof.normalizedRef} · {inspectProof.squadName}
-              </span>
+              <div>
+                <span className="font-mono text-xs text-volt">{inspectScreenshot.txId}</span>
+                <p className="text-xs text-slate-400">{inspectScreenshot.screenshotLabel}</p>
+              </div>
               <button
                 type="button"
-                onClick={() => setInspectProof(null)}
-                className="p-1.5 rounded bg-surface-container-high text-on-surface cursor-pointer"
-                aria-label="Close proof modal"
+                aria-label="Close screenshot preview"
+                onClick={() => setInspectScreenshot(null)}
+                className="p-1.5 rounded bg-[#1C212E] text-slate-300 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             <img
-              src={inspectProof.proofImageUrl}
-              alt={`Proof screenshot for ${inspectProof.normalizedRef}`}
-              className="w-full max-h-80 object-contain rounded bg-surface-container-lowest border border-outline-variant"
+              src={inspectScreenshot.screenshotUrl}
+              alt={`Simulated payment proof for ${inspectScreenshot.txId}`}
+              className="w-full max-h-72 object-contain rounded bg-[#0B0D12] border border-white/10"
             />
-            <div className="flex items-center justify-between text-xs text-on-surface-variant">
-              <span>{inspectProof.tournamentTitle}</span>
+            <div className="flex items-center justify-between text-xs text-slate-300">
+              <span>Ref: {inspectScreenshot.reference}</span>
               <span className="font-mono text-volt">
-                Submitted: {formatInr(inspectProof.submittedAmountInr)}
+                +{inspectScreenshot.amount.toLocaleString('en-IN')} Credits
               </span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Reject Reason Modal */}
-      {rejectModalSub && (
+      {/* Approve / Reject / Cancel Confirmation Dialog */}
+      {decisionModal && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Reject manual payment submission"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+          aria-labelledby="decision-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
         >
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleVerifySubmission(rejectModalSub.id, 'reject', rejectionReason);
-            }}
-            className="max-w-md w-full rounded-lg bg-surface-container border-2 border-error p-5 flex flex-col gap-3"
+            onSubmit={executeDecision}
+            className="w-full max-w-md rounded-lg bg-[#141720] border border-white/20 p-5 flex flex-col gap-4"
           >
-            <h3 className="font-headline text-title-lg text-on-surface">
-              Reject Payment Proof?
-            </h3>
-            <p className="text-xs text-on-surface-variant">
-              UTR <span className="font-mono text-tertiary">{rejectModalSub.normalizedRef}</span> ·{' '}
-              {rejectModalSub.squadName} ({formatInr(rejectModalSub.submittedAmountInr)})
-            </p>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="admin-reject-reason" className="font-label text-xs text-error">
-                REJECTION REASON (SHOWN TO PLAYER)
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <span className="font-mono text-[11px] uppercase text-tertiary">
+                  CONFIRM {decisionModal.action.toUpperCase()}
+                </span>
+                <h3 id="decision-dialog-title" className="font-headline text-lg text-white">
+                  {decisionModal.action === 'approve'
+                    ? `Approve ${decisionModal.request.kind === 'deposit' ? 'Deposit' : 'Withdrawal'}?`
+                    : decisionModal.action === 'reject'
+                    ? `Reject ${decisionModal.request.txId}?`
+                    : `Cancel ${decisionModal.request.txId}?`}
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close confirmation dialog"
+                onClick={() => setDecisionModal(null)}
+                className="p-1.5 rounded bg-[#1C212E] text-slate-300 cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-md bg-[#0E1016] border border-white/10 text-xs flex flex-col gap-1.5">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Player</span>
+                <span className="text-white font-semibold">{decisionModal.request.userName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Request ID</span>
+                <span className="font-mono text-tertiary">{decisionModal.request.txId}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Test Credits</span>
+                <span className="font-mono text-volt font-semibold">
+                  {decisionModal.request.amount.toLocaleString('en-IN')} Credits
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Current Demo Balance</span>
+                <span className="font-mono text-slate-200">
+                  {decisionModal.playerBalance.toLocaleString('en-IN')} Credits
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="decision-remark" className="text-xs font-semibold text-slate-300">
+                Admin Remarks {decisionModal.action === 'reject' ? '(Required)' : '(Optional)'}
               </label>
               <textarea
-                id="admin-reject-reason"
-                rows={3}
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="e.g. UTR mismatch, blurry proof screenshot, or duplicate reference."
-                className="px-3 py-2 rounded bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
+                id="decision-remark"
+                rows={2}
+                value={decisionRemark}
+                onChange={(e) => setDecisionRemark(e.target.value)}
+                placeholder={
+                  decisionModal.action === 'reject'
+                    ? 'Explain why this test request is rejected...'
+                    : 'Optional verification note...'
+                }
+                className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
               />
             </div>
-            {rejectError && <p className="text-xs text-error">{rejectError}</p>}
+
+            {decisionError && (
+              <p role="alert" className="p-2.5 rounded bg-error/15 border border-error/40 text-xs text-error">
+                {decisionError}
+              </p>
+            )}
+
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setRejectModalSub(null)}
-                className="px-4 py-2 rounded bg-surface-container-high text-on-surface font-label text-xs cursor-pointer"
+                onClick={() => setDecisionModal(null)}
+                className="px-4 py-2 rounded-md bg-[#1C212E] text-slate-200 text-xs font-semibold cursor-pointer"
               >
-                Cancel
+                Back
               </button>
               <button
                 type="submit"
-                disabled={busyAction === rejectModalSub.id}
-                className="px-4 py-2 rounded bg-error text-on-error font-label text-xs cursor-pointer disabled:opacity-50"
+                disabled={busyAction === decisionModal.request.id}
+                className={`px-4 py-2 rounded-md text-xs font-semibold cursor-pointer disabled:opacity-50 ${
+                  decisionModal.action === 'approve'
+                    ? 'bg-success text-on-success'
+                    : decisionModal.action === 'reject'
+                    ? 'bg-error text-on-error'
+                    : 'bg-white/10 text-white border border-white/20'
+                }`}
               >
-                Confirm Rejection
+                {busyAction === decisionModal.request.id
+                  ? 'Processing...'
+                  : `Confirm ${decisionModal.action.charAt(0).toUpperCase() + decisionModal.action.slice(1)}`}
               </button>
             </div>
           </form>
@@ -1260,4 +1370,3 @@ export function AdminPaymentsSection({
     </div>
   );
 }
-
