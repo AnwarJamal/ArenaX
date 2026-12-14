@@ -104,6 +104,10 @@ import {
   clearMatchWinnerSelection,
   resolveMatchFormat,
 } from './src/utils/matchWinnerLogic';
+import {
+  removeTournamentReferences,
+  resetTournamentCollections,
+} from './src/utils/tournamentResetLogic';
 import { TacticalRole, validatePlayerProfileInput } from './src/utils/profileLogic';
 import {
   AdminCredentialStore,
@@ -310,6 +314,18 @@ function pushTickerBroadcast(item: TickerBroadcastItem) {
   }
   const feed = getPublicTickerFeed();
   const payload = JSON.stringify({ event: item, items: feed });
+  for (const client of tickerSseClients) {
+    try {
+      client.write(`event: ticker\ndata: ${payload}\n\n`);
+    } catch {
+      tickerSseClients.delete(client);
+    }
+  }
+}
+
+function broadcastTickerSnapshot() {
+  const feed = getPublicTickerFeed();
+  const payload = JSON.stringify({ items: feed });
   for (const client of tickerSseClients) {
     try {
       client.write(`event: ticker\ndata: ${payload}\n\n`);
@@ -2928,6 +2944,40 @@ async function startServer() {
     }
   );
 
+  app.post(
+    '/api/admin/tournaments/reset',
+    requireAdminRole('delete_tournament'),
+    (req: AuthedRequest, res) => {
+      const next = resetTournamentCollections({
+        tournaments,
+        matches,
+        scoreAuditHistory,
+        leaderboardPublications,
+        tickerBroadcasts,
+        websiteSettings,
+      });
+      tournaments = next.tournaments;
+      matches = next.matches;
+      scoreAuditHistory = next.scoreAuditHistory;
+      leaderboardPublications = next.leaderboardPublications;
+      tickerBroadcasts = next.tickerBroadcasts;
+      websiteSettings = {
+        ...next.websiteSettings,
+        updatedAt: new Date().toISOString(),
+      };
+
+      broadcastTickerSnapshot();
+      recordAudit(
+        req.adminUser!,
+        'RESET_ALL_TOURNAMENTS',
+        'All Tournaments',
+        `Cleared ${next.counts.tournamentsCleared} tournaments, ${next.counts.matchesCleared} matches, and ${next.counts.leaderboardCleared} leaderboard records`
+      );
+      persistentStore.flushNow();
+      res.json({ reset: true, counts: next.counts });
+    }
+  );
+
   app.delete(
     '/api/admin/tournaments/:id',
     requireAdminRole('delete_tournament'),
@@ -2938,7 +2988,19 @@ async function startServer() {
         return;
       }
       const [removed] = tournaments.splice(idx, 1);
+      const cleaned = removeTournamentReferences(removed.id, {
+        matches,
+        leaderboardPublications,
+        tickerBroadcasts,
+        websiteSettings,
+      });
+      matches = cleaned.matches;
+      leaderboardPublications = cleaned.leaderboardPublications;
+      tickerBroadcasts = cleaned.tickerBroadcasts;
+      websiteSettings = cleaned.websiteSettings;
+      broadcastTickerSnapshot();
       recordAudit(req.adminUser!, 'DELETE_TOURNAMENT', removed.title, `Deleted ID ${removed.id}`);
+      persistentStore.flushNow();
       res.json({ deletedId: removed.id });
     }
   );

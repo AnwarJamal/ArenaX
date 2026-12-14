@@ -38,7 +38,6 @@ import {
   GAME_ARENAS,
   GameArena,
   GameId,
-  HERO_MAJOR_TOURNAMENT,
   HERO_STAGE_IMAGE,
   INITIAL_NOTIFICATIONS,
   INITIAL_TOURNAMENTS,
@@ -220,12 +219,12 @@ export default function App() {
     (Tournament & { registrationClosed?: boolean })[]
   >(INITIAL_TOURNAMENTS);
   const [heroMajor, setHeroMajor] = useState<
-    Tournament & { registrationClosed?: boolean }
-  >(HERO_MAJOR_TOURNAMENT);
+    (Tournament & { registrationClosed?: boolean }) | null
+  >(null);
   const [websiteCms, setWebsiteCms] = useState<WebsiteSettings | null>(null);
   const [publicStats, setPublicStats] = useState<PublicSiteStats>({
     activePlayers: 0,
-    tournamentsHosted: INITIAL_TOURNAMENTS.length + 1,
+    tournamentsHosted: INITIAL_TOURNAMENTS.length,
     verifiedRevenueInr: 0,
     activeMatches: 0,
   });
@@ -340,25 +339,37 @@ export default function App() {
           tickerItems?: TickerBroadcastItem[];
         };
 
-        if (siteData.tournaments && siteData.tournaments.length > 0) {
+        if (Array.isArray(siteData.tournaments)) {
+          const incomingTournaments = siteData.tournaments;
+          const activeIds = new Set(incomingTournaments.map((t) => t.id));
+
           setTournaments((prev) => {
             const existingMap = new Map<string, Tournament>();
             prev.forEach((t) => existingMap.set(t.id, t));
-            existingMap.set(HERO_MAJOR_TOURNAMENT.id, HERO_MAJOR_TOURNAMENT);
-
-            const nonHero = siteData.tournaments!
+            return incomingTournaments
               .filter((t) => !t.isHeroMajor)
               .map((t) => mapAdminTournamentToPublic(t, existingMap));
-            return nonHero.length > 0 ? nonHero : prev;
           });
 
-          const heroPayload = siteData.tournaments.find((t) => t.isHeroMajor);
-          if (heroPayload) {
-            setHeroMajor((prev) => {
-              const map = new Map<string, Tournament>([[prev.id, prev]]);
-              return mapAdminTournamentToPublic(heroPayload, map);
-            });
-          }
+          const heroPayload = incomingTournaments.find((t) => t.isHeroMajor);
+          setHeroMajor((prev) => {
+            if (!heroPayload) return null;
+            const map = prev ? new Map<string, Tournament>([[prev.id, prev]]) : new Map();
+            return mapAdminTournamentToPublic(heroPayload, map);
+          });
+
+          setRegisteredMatches((prev) => {
+            const filtered = prev.filter((m) => activeIds.has(m.tournamentId));
+            if (filtered.length !== prev.length) {
+              try {
+                localStorage.setItem(STORAGE_MATCHES_KEY, JSON.stringify(filtered));
+              } catch {
+                // ignore storage errors
+              }
+              return filtered;
+            }
+            return prev;
+          });
         }
 
         if (siteData.announcements) {
@@ -949,10 +960,14 @@ export default function App() {
   useEffect(() => {
     if (pathname.startsWith('/admin')) return;
     const timer = window.setInterval(() => {
-      setHeroMajor((prev) => ({
-        ...prev,
-        countdownSeconds: prev.countdownSeconds > 0 ? prev.countdownSeconds - 1 : 0,
-      }));
+      setHeroMajor((prev) =>
+        prev
+          ? {
+              ...prev,
+              countdownSeconds: prev.countdownSeconds > 0 ? prev.countdownSeconds - 1 : 0,
+            }
+          : null
+      );
       setTournaments((prev) =>
         prev.map((item) =>
           item.countdownSeconds > 0
@@ -1093,11 +1108,15 @@ export default function App() {
 
     handleTransactionRecorded(transaction);
 
-    if (tournament.id === heroMajor.id) {
-      setHeroMajor((prev) => ({
-        ...prev,
-        registeredSlots: Math.min(prev.maxSlots, prev.registeredSlots + 1),
-      }));
+    if (heroMajor && tournament.id === heroMajor.id) {
+      setHeroMajor((prev) =>
+        prev
+          ? {
+              ...prev,
+              registeredSlots: Math.min(prev.maxSlots, prev.registeredSlots + 1),
+            }
+          : null
+      );
     } else {
       setTournaments((prev) =>
         prev.map((item) =>
@@ -1138,7 +1157,9 @@ export default function App() {
 
     if (data.registrationConfirmed) {
       const targetTournament =
-        [heroMajor, ...tournaments].find((t) => t.id === updatedTx.tournamentId) || null;
+        [...(heroMajor ? [heroMajor] : []), ...tournaments].find(
+          (t) => t.id === updatedTx.tournamentId
+        ) || null;
       if (targetTournament && !isJoined(targetTournament.id)) {
         const unlocked = Boolean(data.roomUnlocked);
         const newMatch: RegisteredMatch = {
@@ -1379,11 +1400,15 @@ export default function App() {
       // ignore storage errors
     }
 
-    if (tournamentId === heroMajor.id) {
-      setHeroMajor((prev) => ({
-        ...prev,
-        registeredSlots: Math.max(0, prev.registeredSlots - 1),
-      }));
+    if (heroMajor && tournamentId === heroMajor.id) {
+      setHeroMajor((prev) =>
+        prev
+          ? {
+              ...prev,
+              registeredSlots: Math.max(0, prev.registeredSlots - 1),
+            }
+          : null
+      );
     } else {
       setTournaments((prev) =>
         prev.map((item) =>
@@ -1658,7 +1683,7 @@ export default function App() {
                   <span className="font-label text-label-md">{heroBadge}</span>
                 </span>
                 <span className="rotate-1 inline-flex px-2.5 py-1 rounded bg-surface-container border border-tertiary font-mono text-mono-sm text-tertiary tabular-nums">
-                  {tournaments.length + 1} VERIFIED BRACKETS
+                  {tournaments.length + (heroMajor ? 1 : 0)} VERIFIED BRACKETS
                 </span>
               </div>
 
@@ -1728,14 +1753,14 @@ export default function App() {
                       </span>
                     </span>
                     <span className="font-mono text-mono-sm text-tertiary tabular-nums whitespace-nowrap shrink-0">
-                      {heroMajor.entryFee}
+                      {heroMajor ? heroMajor.entryFee : '0 ACTIVE BRACKETS'}
                     </span>
                   </div>
                   <h1 className="font-headline text-display-lg-mobile text-on-surface text-balance">
                     {heroHeadline}
                   </h1>
                   <p className="font-body text-body-md text-on-surface-variant text-pretty">
-                    Verified Free Fire MAX tournaments with Google single-device lock, instant custom room codes, and INR checkout.
+                    Verified Free Fire MAX tournaments with Google single-device lock, instant custom room codes, and Sandbox Mode wallet credits.
                   </p>
                   <div className="flex flex-col sm:flex-row gap-2 pt-1">
                     <button
@@ -1748,56 +1773,88 @@ export default function App() {
                       <Swords className="w-4 h-4 text-on-primary-container" aria-hidden="true" />
                       <span className="font-label text-label-lg">Browse Tournaments</span>
                     </button>
-                    <button
-                      type="button"
-                      disabled={Boolean(heroMajor.registrationClosed)}
-                      onClick={() => setJoinTarget(heroMajor)}
-                      className="inline-flex items-center justify-center px-gutter-md py-3 rounded bg-magenta text-on-magenta border-2 border-on-magenta shadow-[3px_3px_0_0] shadow-tertiary cursor-pointer disabled:opacity-50"
-                    >
-                      <span className="font-label text-label-lg">
-                        {isJoined(heroMajor.id)
-                          ? 'Major Joined'
-                          : heroMajor.registrationClosed
-                          ? 'Slots Full'
-                          : `Join · ${heroMajor.entryFee}`}
-                      </span>
-                    </button>
+                    {heroMajor ? (
+                      <button
+                        type="button"
+                        disabled={Boolean(heroMajor.registrationClosed)}
+                        onClick={() => setJoinTarget(heroMajor)}
+                        className="inline-flex items-center justify-center px-gutter-md py-3 rounded bg-magenta text-on-magenta border-2 border-on-magenta shadow-[3px_3px_0_0] shadow-tertiary cursor-pointer disabled:opacity-50"
+                      >
+                        <span className="font-label text-label-lg">
+                          {isJoined(heroMajor.id)
+                            ? 'Major Joined'
+                            : heroMajor.registrationClosed
+                            ? 'Slots Full'
+                            : `Join · ${heroMajor.entryFee}`}
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/admin')}
+                        className="inline-flex items-center justify-center px-gutter-md py-3 rounded bg-surface-container-high text-on-surface border-2 border-tertiary shadow-[3px_3px_0_0] shadow-tertiary cursor-pointer"
+                      >
+                        <span className="font-label text-label-lg">Admin Portal</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
                 {/* Desktop Hero Overlay Strip */}
-                <div className="hidden lg:flex absolute inset-x-0 bottom-0 px-gutter-md py-gutter-md bg-surface-container-lowest/92 backdrop-blur-md border-t-2 border-volt/80 items-center justify-between gap-3">
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="font-label text-[11px] tracking-wider text-magenta truncate">
-                      {heroMajor.gameLabel} · {heroMajor.entryFee}
-                    </span>
-                    <p className="font-headline text-title-md text-on-surface leading-snug truncate">
-                      {heroMajor.title}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-gutter-md shrink-0">
-                    <div className="flex flex-col items-end">
-                      <span className="font-label text-label-md text-outline">STARTS IN</span>
-                      <span className="font-mono text-mono-md text-volt tabular-nums">
-                        {formatHMS(heroMajor.countdownSeconds, true)}
+                {heroMajor ? (
+                  <div className="hidden lg:flex absolute inset-x-0 bottom-0 px-gutter-md py-gutter-md bg-surface-container-lowest/92 backdrop-blur-md border-t-2 border-volt/80 items-center justify-between gap-3">
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="font-label text-[11px] tracking-wider text-magenta truncate">
+                        {heroMajor.gameLabel} · {heroMajor.entryFee}
                       </span>
+                      <p className="font-headline text-title-md text-on-surface leading-snug truncate">
+                        {heroMajor.title}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-gutter-md shrink-0">
+                      <div className="flex flex-col items-end">
+                        <span className="font-label text-label-md text-outline">STARTS IN</span>
+                        <span className="font-mono text-mono-md text-volt tabular-nums">
+                          {formatHMS(heroMajor.countdownSeconds, true)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={Boolean(heroMajor.registrationClosed)}
+                        onClick={() => setJoinTarget(heroMajor)}
+                        className="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-secondary-container text-on-secondary-container border-2 border-warning shadow-[3px_3px_0_0] shadow-volt hover:-translate-x-0.5 hover:-translate-y-0.5 transition-transform duration-150 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      >
+                        <span className="font-label text-label-lg">
+                          {isJoined(heroMajor.id)
+                            ? 'Registered'
+                            : heroMajor.registrationClosed
+                            ? 'Slots Full'
+                            : 'Join Now'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="hidden lg:flex absolute inset-x-0 bottom-0 px-gutter-md py-gutter-md bg-surface-container-lowest/92 backdrop-blur-md border-t-2 border-volt/80 items-center justify-between gap-3">
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="font-label text-[11px] tracking-wider text-tertiary truncate">
+                        FREE FIRE MAX · SEASON 04 STAGE
+                      </span>
+                      <p className="font-headline text-title-md text-on-surface leading-snug truncate">
+                        No Active Major Bracket Right Now
+                      </p>
                     </div>
                     <button
                       type="button"
-                      disabled={Boolean(heroMajor.registrationClosed)}
-                      onClick={() => setJoinTarget(heroMajor)}
-                      className="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-secondary-container text-on-secondary-container border-2 border-warning shadow-[3px_3px_0_0] shadow-volt hover:-translate-x-0.5 hover:-translate-y-0.5 transition-transform duration-150 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      onClick={() =>
+                        document.getElementById('tournaments')?.scrollIntoView({ behavior: 'smooth' })
+                      }
+                      className="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-secondary-container text-on-secondary-container border-2 border-warning shadow-[3px_3px_0_0] shadow-volt hover:-translate-x-0.5 hover:-translate-y-0.5 transition-transform duration-150 whitespace-nowrap cursor-pointer shrink-0"
                     >
-                      <span className="font-label text-label-lg">
-                        {isJoined(heroMajor.id)
-                          ? 'Registered'
-                          : heroMajor.registrationClosed
-                          ? 'Slots Full'
-                          : 'Join Now'}
-                      </span>
+                      <span className="font-label text-label-lg">View Schedule</span>
                     </button>
                   </div>
-                </div>
+                )}
               </div>
             </div>
           </div>
@@ -1872,6 +1929,22 @@ export default function App() {
                   </div>
                 </div>
               ))
+            ) : featuredTournaments.length === 0 ? (
+              <div className="col-span-full p-gutter-xl rounded-md bg-surface-container border-2 border-outline-variant/60 shadow-[4px_4px_0_0] shadow-primary-container flex flex-col items-center text-center gap-3">
+                <Trophy className="w-8 h-8 text-volt" aria-hidden="true" />
+                <h3 className="font-headline text-title-lg text-on-surface">
+                  No Featured Tournaments Right Now
+                </h3>
+                <p className="font-body text-body-md text-on-surface-variant max-w-md">
+                  All tournament brackets have been cleared. New Free Fire MAX matches will appear here as soon as an organizer publishes them.
+                </p>
+                <a
+                  href="#tournaments"
+                  className="px-4 py-2 rounded bg-volt text-on-volt font-label text-label-md border border-on-volt shadow-[2px_2px_0_0] shadow-magenta"
+                >
+                  Check Live Schedule
+                </a>
+              </div>
             ) : (
               featuredTournaments.map((t, index) => {
                 const fillPercent = Math.min(
@@ -2111,15 +2184,19 @@ export default function App() {
             ) : activeScheduleList.length === 0 ? (
               <div className="p-gutter-xl rounded-md bg-surface-container border-2 border-outline-variant/60 flex flex-col items-center gap-3 text-center">
                 <p className="font-title text-title-md text-on-surface">
-                  No {scheduleTab} tournaments for {selectedArenaInfo?.name || 'this filter'}.
+                  {tournaments.length === 0
+                    ? `No ${scheduleTab} tournaments published right now.`
+                    : `No ${scheduleTab} tournaments for ${selectedArenaInfo?.name || 'this filter'}.`}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedGameFilter('all')}
-                  className="px-4 py-2 rounded bg-volt text-on-volt font-label text-label-md cursor-pointer"
-                >
-                  Show All Titles
-                </button>
+                {selectedGameFilter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedGameFilter('all')}
+                    className="px-4 py-2 rounded bg-volt text-on-volt font-label text-label-md cursor-pointer"
+                  >
+                    Show All Titles
+                  </button>
+                )}
               </div>
             ) : (
               <div role="tabpanel" className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">

@@ -3,6 +3,7 @@ import {
   Copy,
   Edit3,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -10,7 +11,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { GameId } from '../../data/arenaxData';
-import { uploadMediaToFirebaseStorage } from '../../firebase';
+import { resetTournamentsInFirestore, uploadMediaToFirebaseStorage } from '../../firebase';
 import { filterSortPaginate, hasPermission, isRegistrationClosed } from '../../utils/adminLogic';
 import {
   AdminRole,
@@ -111,6 +112,8 @@ export function AdminTournamentsSection({
   const [uploadingBanner, setUploadingBanner] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<AdminTournament | null>(null);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resettingAll, setResettingAll] = useState(false);
 
   const canManage = hasPermission(userRole, 'manage_tournaments');
   const canDelete = hasPermission(userRole, 'delete_tournament');
@@ -282,6 +285,34 @@ export function AdminTournamentsSection({
     }
   };
 
+  const executeResetAll = async () => {
+    setResettingAll(true);
+    try {
+      const res = await fetch('/api/admin/tournaments/reset', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        counts?: { tournamentsCleared?: number; matchesCleared?: number };
+      };
+      if (!res.ok) {
+        onFeedback(data.error || 'Unable to reset tournaments.');
+        setResetConfirmOpen(false);
+        return;
+      }
+      await resetTournamentsInFirestore().catch(() => undefined);
+      setResetConfirmOpen(false);
+      await onRefresh();
+      const count = data.counts?.tournamentsCleared ?? tournaments.length;
+      onFeedback(`All tournaments reset (${count} cleared across ArenaX).`);
+    } catch {
+      onFeedback('Network error resetting tournaments.');
+    } finally {
+      setResettingAll(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-5">
       {/* Toolbar */}
@@ -322,16 +353,29 @@ export function AdminTournamentsSection({
           </select>
         </div>
 
-        {canManage && (
-          <button
-            type="button"
-            onClick={openCreateForm}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-volt text-on-volt font-semibold text-sm hover:brightness-105 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Create Tournament
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {canDelete && (
+            <button
+              type="button"
+              disabled={tournaments.length === 0 || resettingAll}
+              onClick={() => setResetConfirmOpen(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-error/10 border border-error/40 text-error font-semibold text-sm hover:bg-error/20 disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              Reset All Tournaments
+            </button>
+          )}
+          {canManage && (
+            <button
+              type="button"
+              onClick={openCreateForm}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-volt text-on-volt font-semibold text-sm hover:brightness-105 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Create Tournament
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Tournaments Table */}
@@ -874,6 +918,40 @@ export function AdminTournamentsSection({
                 className="px-4 py-2 rounded-md bg-error text-on-error text-sm font-semibold cursor-pointer"
               >
                 Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reset All Tournaments Confirmation Dialog */}
+      {resetConfirmOpen && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/60"
+        >
+          <div className="max-w-md w-full rounded-lg bg-surface-container-lowest border border-error/60 p-5 flex flex-col gap-4">
+            <h3 className="font-headline text-lg text-on-surface">Reset All Tournaments?</h3>
+            <p className="text-sm text-on-surface-variant">
+              This will permanently clear all <strong>{tournaments.length}</strong> tournaments, their custom room matches, and published tournament leaderboards. Player accounts and Sandbox Wallet balances will be preserved.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={resettingAll}
+                onClick={() => setResetConfirmOpen(false)}
+                className="px-4 py-2 rounded-md bg-surface-container text-on-surface text-sm font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={resettingAll}
+                onClick={() => void executeResetAll()}
+                className="px-4 py-2 rounded-md bg-error text-on-error text-sm font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {resettingAll ? 'Resetting...' : 'Confirm Reset All'}
               </button>
             </div>
           </div>

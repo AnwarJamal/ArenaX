@@ -18,13 +18,44 @@ import {
   SEED_TRANSACTIONS,
   SEED_WEBSITE_SETTINGS,
 } from '../data/adminSeed';
+import { AdminTournament } from '../utils/adminTypes';
 import { createDefaultManualMerchantConfig } from '../utils/manualPaymentLogic';
 import { ArenaXFileStore, migratePersistedState } from './persistentStore';
+
+const TEST_FIXTURE_TOURNAMENT: AdminTournament = {
+  id: 'apex-clash-series-s4',
+  title: 'Apex Clash Series S4',
+  description: 'Apex Clash Series S4 — Bermuda + Purgatory competitive bracket.',
+  gameId: 'free-fire-max',
+  gameLabel: 'FREE FIRE MAX · SQUAD',
+  format: 'Squad',
+  mapOrFormat: 'Bermuda + Purgatory',
+  matchMode: 'Battle Royale · Squad',
+  status: 'upcoming',
+  published: true,
+  featured: true,
+  bannerUrl: '/src/assets/images/game_freefire_max_1796130387529.jpg',
+  registrationOpensAt: '2026-11-29T10:00',
+  registrationClosesAt: '2026-12-01T19:45',
+  matchDateTimeIst: 'Dec 01 · 20:00 IST',
+  scheduleLabel: 'Dec 01 · 20:00 IST',
+  entryFeeInr: 0,
+  sponsorReward: 'Sponsored S4 Circuit Pass',
+  rulesText: 'Handheld only.',
+  eligibilityText: 'Open to verified squads.',
+  maxPlayers: 192,
+  maxSlots: 48,
+  registeredSlots: 0,
+  slotUnit: 'Slots',
+  autoCloseOnFull: true,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+};
 
 function buildDefaults() {
   return {
     claimedAdminCredential: null,
-    tournaments: structuredClone(SEED_TOURNAMENTS),
+    tournaments: [structuredClone(TEST_FIXTURE_TOURNAMENT)],
     matches: structuredClone(SEED_MATCHES),
     scoringRules: structuredClone(SEED_SCORING_RULES),
     scoreAuditHistory: structuredClone(SEED_SCORE_AUDITS),

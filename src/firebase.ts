@@ -989,3 +989,44 @@ export async function fetchPlayerSandboxStateFromFirestore(userUid: string): Pro
     return null;
   }
 }
+
+export async function resetTournamentsInFirestore(): Promise<{
+  synced: boolean;
+  deletedTournaments: number;
+  deletedMatches: number;
+  deletedResults: number;
+}> {
+  if (!auth.currentUser) {
+    return { synced: false, deletedTournaments: 0, deletedMatches: 0, deletedResults: 0 };
+  }
+  let deletedTournaments = 0;
+  let deletedMatches = 0;
+  let deletedResults = 0;
+
+  try {
+    const tSnap = await getDocs(query(collection(db, 'tournaments'), limit(100)));
+    for (const tDoc of tSnap.docs) {
+      const mSnap = await getDocs(
+        query(collection(db, 'tournaments', tDoc.id, 'matches'), limit(100))
+      );
+      for (const mDoc of mSnap.docs) {
+        await deleteDoc(doc(db, 'tournaments', tDoc.id, 'matches', mDoc.id));
+        deletedMatches += 1;
+      }
+      await deleteDoc(doc(db, 'tournaments', tDoc.id));
+      deletedTournaments += 1;
+    }
+
+    const rSnap = await getDocs(query(collection(db, 'leaderboardResults'), limit(100)));
+    for (const rDoc of rSnap.docs) {
+      await deleteDoc(doc(db, 'leaderboardResults', rDoc.id));
+      deletedResults += 1;
+    }
+
+    return { synced: true, deletedTournaments, deletedMatches, deletedResults };
+  } catch (err) {
+    console.warn('Firestore tournament reset skipped or partial:', err);
+    return { synced: false, deletedTournaments, deletedMatches, deletedResults };
+  }
+}
+
