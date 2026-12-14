@@ -119,17 +119,17 @@ export function AdminLayout({
   const settingsBadgeCount = openReportsCount;
 
   const renderSidebarContent = (isMobile: boolean) => (
-    <div className="flex flex-col h-full justify-between bg-[#12151D] border-r border-white/10">
+    <div className="flex flex-col h-full justify-between bg-surface-container-lowest border-r border-outline-variant/60">
       <div>
         {/* Brand Header */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
+        <div className="h-16 px-4 flex items-center justify-between border-b border-outline-variant/60">
           <div className="flex items-center gap-2.5 overflow-hidden">
             <span className="w-8 h-8 rounded-md bg-volt/15 border border-volt/60 flex items-center justify-center shrink-0">
               <Crosshair className="w-4 h-4 text-volt" aria-hidden="true" />
             </span>
             {(!collapsed || isMobile) && (
               <div className="flex flex-col leading-tight">
-                <span className="font-headline text-base text-white tracking-tight whitespace-nowrap">
+                <span className="font-headline text-base text-on-surface tracking-tight whitespace-nowrap">
                   ARENA<span className="text-volt">X</span>
                 </span>
                 <span className="font-mono text-[10px] text-tertiary tracking-wider">
@@ -143,7 +143,7 @@ export function AdminLayout({
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close sidebar"
-              className="p-1.5 rounded text-slate-400 hover:text-white cursor-pointer"
+              className="p-1.5 rounded text-outline hover:text-on-surface cursor-pointer"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -152,7 +152,7 @@ export function AdminLayout({
               type="button"
               onClick={() => setCollapsed((c) => !c)}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="p-1.5 rounded bg-white/5 text-slate-400 hover:text-volt cursor-pointer"
+              className="p-1.5 rounded bg-surface-container-low text-outline hover:text-volt cursor-pointer"
             >
               {collapsed ? (
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -189,7 +189,7 @@ export function AdminLayout({
                 className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-md text-left transition-colors cursor-pointer ${
                   active
                     ? 'bg-volt/12 text-volt border border-volt/50'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white border border-transparent'
+                    : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface border border-transparent'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -213,10 +213,10 @@ export function AdminLayout({
       </div>
 
       {/* Signed-in User & Logout Footer */}
-      <div className="p-3 border-t border-white/10 flex flex-col gap-2">
+      <div className="p-3 border-t border-outline-variant/60 flex flex-col gap-2">
         {(!collapsed || isMobile) && (
-          <div className="px-2 py-1.5 rounded bg-white/[0.03] border border-white/10">
-            <p className="text-xs font-medium text-white truncate">{user.name}</p>
+          <div className="px-2 py-1.5 rounded bg-surface-container-low border border-outline-variant/60">
+            <p className="text-xs font-medium text-on-surface truncate">{user.name}</p>
             <p className="font-mono text-[10px] text-tertiary truncate">
               {getRoleLabel(user.role)}
             </p>
@@ -225,7 +225,7 @@ export function AdminLayout({
         <button
           type="button"
           onClick={onLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-white/[0.03] border border-error/40 text-error hover:bg-error/10 text-xs font-semibold cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-surface-container-low border border-error/40 text-error hover:bg-error/10 text-xs font-semibold cursor-pointer"
         >
           <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
           {(!collapsed || isMobile) && <span>Logout</span>}
@@ -235,7 +235,7 @@ export function AdminLayout({
   );
 
   return (
-    <div className="min-h-screen bg-[#0B0D12] text-slate-100 flex">
+    <div className="min-h-screen bg-background text-on-surface flex">
       {/* Desktop Compact Collapsible Sidebar */}
       <aside
         className={`hidden lg:block shrink-0 transition-all duration-150 ${
@@ -255,35 +255,35 @@ export function AdminLayout({
             type="button"
             aria-label="Dismiss navigation"
             onClick={() => setMobileMenuOpen(false)}
-            className="flex-1 bg-black/75"
+            className="flex-1 bg-[#1C1512]/55"
           />
         </div>
       )}
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-[#12151D]/95 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-surface-container-lowest/95 backdrop-blur-md border-b border-outline-variant/60 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open admin sidebar"
-              className="lg:hidden p-2 rounded-md bg-[#181C26] border border-white/15 text-slate-100 cursor-pointer"
+              className="lg:hidden p-2 rounded-md bg-surface-container-low border border-outline-variant text-on-surface cursor-pointer"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="hidden sm:inline font-mono text-xs text-slate-400">
+              <span className="hidden sm:inline font-mono text-xs text-outline">
                 ArenaX /
               </span>
-              <h1 className="font-headline text-lg sm:text-xl text-white truncate">
+              <h1 className="font-headline text-lg sm:text-xl text-on-surface truncate">
                 {pageTitle}
               </h1>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#181C26] border border-white/10 font-mono text-xs text-tertiary whitespace-nowrap">
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-low border border-outline-variant/60 font-mono text-xs text-tertiary whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-volt" aria-hidden="true" />
               {getRoleLabel(user.role)}
             </span>
@@ -291,7 +291,7 @@ export function AdminLayout({
             <button
               type="button"
               onClick={onNavigatePublic}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#181C26] border border-volt/50 text-volt hover:bg-volt hover:text-on-volt text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface-container-low border border-volt/50 text-volt hover:bg-volt hover:text-on-volt text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Public Site</span>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

@@ -157,7 +157,7 @@ export function AdminLoginPage({
         <div className="rounded-lg bg-surface-container border-2 border-primary-container shadow-[6px_6px_0_0] shadow-tertiary p-6 sm:p-8 flex flex-col gap-5">
           <div className="flex items-center gap-3 border-b border-outline-variant/40 pb-4">
             <span className="w-11 h-11 rounded bg-primary-container border-2 border-volt flex items-center justify-center shadow-[3px_3px_0_0] shadow-volt shrink-0">
-              <ShieldCheck className="w-6 h-6 text-volt" aria-hidden="true" />
+              <ShieldCheck className="w-6 h-6 text-on-primary-container" aria-hidden="true" />
             </span>
             <div>
               <span className="font-label text-label-md text-tertiary">
@@ -285,14 +285,14 @@ export function AdminLoginPage({
               {sandboxOtpHint && (
                 <div className="p-3 rounded bg-primary-container/20 border border-volt/60 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-volt shrink-0" aria-hidden="true" />
+                    <Sparkles className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
                     <span className="font-body text-body-md text-on-surface">
                       Sandbox 2FA Code:
                     </span>
                   </div>
                   <span
                     data-testid="sandbox-2fa-otp"
-                    className="font-mono text-title-md text-volt font-bold tracking-widest tabular-nums"
+                    className="font-mono text-title-md text-primary font-bold tracking-widest tabular-nums"
                   >
                     {sandboxOtpHint}
                   </span>

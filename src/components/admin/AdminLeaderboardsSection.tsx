@@ -252,7 +252,7 @@ export function AdminLeaderboardsSection({
   return (
     <div className="flex flex-col gap-6">
       {/* Tournament Selector & Publish Actions */}
-      <div className="p-4 rounded-lg bg-[#141720] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 rounded-lg bg-surface-container-lowest border border-outline-variant/60 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Trophy className="w-5 h-5 text-volt" aria-hidden="true" />
           <select
@@ -262,7 +262,7 @@ export function AdminLeaderboardsSection({
               setSelectedTournamentId(e.target.value);
               setSelectedTeamName('');
             }}
-            className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
+            className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface"
           >
             {tournaments.map((t) => (
               <option key={t.id} value={t.id}>
@@ -283,7 +283,7 @@ export function AdminLeaderboardsSection({
 
         {canManage && (
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#1C212E] border border-white/15 text-tertiary text-xs font-semibold cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-surface-container border border-outline-variant text-tertiary text-xs font-semibold cursor-pointer">
               <Upload className="w-4 h-4" aria-hidden="true" />
               <span>Result Proof</span>
               <input
@@ -296,7 +296,7 @@ export function AdminLeaderboardsSection({
             <button
               type="button"
               onClick={() => setPreviewOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#1C212E] border border-tertiary/50 text-tertiary text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-surface-container border border-tertiary/50 text-tertiary text-xs font-semibold cursor-pointer"
             >
               <Eye className="w-4 h-4" aria-hidden="true" />
               Preview Results
@@ -317,22 +317,22 @@ export function AdminLeaderboardsSection({
       {canManage && (
         <form
           onSubmit={handleSaveResultEntry}
-          className="p-4 sm:p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-4"
+          className="p-4 sm:p-5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 flex flex-col gap-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="font-mono text-[11px] uppercase tracking-wider text-tertiary">
                 MATCH RESULT ENTRY
               </span>
-              <h2 className="font-headline text-base text-white">
+              <h2 className="font-headline text-base text-on-surface">
                 Enter Kills, Placement &amp; Penalties
               </h2>
             </div>
-            <div className="px-3 py-1.5 rounded-md bg-[#0E1016] border border-volt/40 flex items-center gap-3 font-mono text-xs">
-              <span className="text-slate-400">
+            <div className="px-3 py-1.5 rounded-md bg-surface-container-low border border-volt/40 flex items-center gap-3 font-mono text-xs">
+              <span className="text-outline">
                 Placement: <strong className="text-tertiary">{liveScorePreview.placementPts} pt</strong>
               </span>
-              <span className="text-slate-400">
+              <span className="text-outline">
                 Calculated Total:{' '}
                 <strong className="text-volt">{liveScorePreview.totalPts} pts</strong>
               </span>
@@ -341,14 +341,14 @@ export function AdminLeaderboardsSection({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
             <div className="flex flex-col gap-1">
-              <label htmlFor="res-match" className="text-xs font-semibold text-slate-300">
+              <label htmlFor="res-match" className="text-xs font-semibold text-on-surface-variant">
                 Match
               </label>
               <select
                 id="res-match"
                 value={selectedMatchId}
                 onChange={(e) => setSelectedMatchId(e.target.value)}
-                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
+                className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface"
               >
                 {tournamentMatches.length === 0 ? (
                   <option value="">No matches yet</option>
@@ -363,14 +363,14 @@ export function AdminLeaderboardsSection({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="res-team" className="text-xs font-semibold text-slate-300">
+              <label htmlFor="res-team" className="text-xs font-semibold text-on-surface-variant">
                 Team / Player
               </label>
               <select
                 id="res-team"
                 value={selectedTeamName}
                 onChange={(e) => handleTeamSelect(e.target.value)}
-                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
+                className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface"
               >
                 <option value="">Select team...</option>
                 {tournamentTeams.map((t) => (
@@ -386,13 +386,13 @@ export function AdminLeaderboardsSection({
                   value={customTeamName}
                   onChange={(e) => setCustomTeamName(e.target.value)}
                   placeholder="Team name..."
-                  className="mt-1 px-3 py-1.5 rounded bg-[#0E1016] border border-tertiary/50 text-xs text-white"
+                  className="mt-1 px-3 py-1.5 rounded bg-surface-container-low border border-tertiary/50 text-xs text-on-surface"
                 />
               )}
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="res-kills" className="text-xs font-semibold text-slate-300">
+              <label htmlFor="res-kills" className="text-xs font-semibold text-on-surface-variant">
                 Kills ({scoringRules.killPoints}pt each)
               </label>
               <input
@@ -402,12 +402,12 @@ export function AdminLeaderboardsSection({
                 max={250}
                 value={killsInput}
                 onChange={(e) => setKillsInput(Number(e.target.value))}
-                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-sm text-white"
+                className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-mono text-sm text-on-surface"
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="res-place" className="text-xs font-semibold text-slate-300">
+              <label htmlFor="res-place" className="text-xs font-semibold text-on-surface-variant">
                 Placement (#Rank)
               </label>
               <input
@@ -417,12 +417,12 @@ export function AdminLeaderboardsSection({
                 max={64}
                 value={placementInput}
                 onChange={(e) => setPlacementInput(Number(e.target.value))}
-                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-sm text-white"
+                className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-mono text-sm text-on-surface"
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="res-penalty" className="text-xs font-semibold text-slate-300">
+              <label htmlFor="res-penalty" className="text-xs font-semibold text-on-surface-variant">
                 Penalty Pts
               </label>
               <input
@@ -432,7 +432,7 @@ export function AdminLeaderboardsSection({
                 max={100}
                 value={penaltyInput}
                 onChange={(e) => setPenaltyInput(Number(e.target.value))}
-                className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-sm text-white"
+                className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-mono text-sm text-on-surface"
               />
             </div>
 
@@ -452,15 +452,15 @@ export function AdminLeaderboardsSection({
             value={entryReason}
             onChange={(e) => setEntryReason(e.target.value)}
             placeholder="Optional audit note (e.g. Match 1 verified from lobby screenshot)"
-            className="w-full px-3 py-1.5 rounded-md bg-[#0E1016] border border-white/10 text-xs text-slate-300"
+            className="w-full px-3 py-1.5 rounded-md bg-surface-container-low border border-outline-variant/60 text-xs text-on-surface-variant"
           />
         </form>
       )}
 
       {/* Auto-Calculated Leaderboard Standings */}
-      <section className="rounded-lg bg-[#141720] border border-white/10 overflow-hidden">
-        <div className="p-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-headline text-base text-white">
+      <section className="rounded-lg bg-surface-container-lowest border border-outline-variant/60 overflow-hidden">
+        <div className="p-4 border-b border-outline-variant/60 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-headline text-base text-on-surface">
             Calculated Standings ({rankings.length} Teams)
           </h2>
           <span className="font-mono text-xs text-tertiary">
@@ -470,7 +470,7 @@ export function AdminLeaderboardsSection({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#181C26] border-b border-white/10">
+              <tr className="bg-surface-container-low border-b border-outline-variant/60">
                 <th className="py-2.5 px-4 font-mono text-xs text-tertiary">RANK</th>
                 <th className="py-2.5 px-4 font-mono text-xs text-tertiary">TEAM</th>
                 <th className="py-2.5 px-4 font-mono text-xs text-tertiary text-right">KILLS</th>
@@ -479,23 +479,23 @@ export function AdminLeaderboardsSection({
                 <th className="py-2.5 px-4 font-mono text-xs text-tertiary text-right">TOTAL</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/10">
+            <tbody className="divide-y divide-outline-variant/40">
               {rankings.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-sm text-slate-400">
+                  <td colSpan={6} className="p-8 text-center text-sm text-outline">
                     No match scores recorded yet. Use the Match Result Entry form above to score teams.
                   </td>
                 </tr>
               ) : (
                 rankings.map((row) => (
-                  <tr key={row.teamName} className="hover:bg-white/[0.02]">
+                  <tr key={row.teamName} className="hover:bg-surface-container-low/70">
                     <td className="py-2.5 px-4 font-mono text-sm text-volt tabular-nums">
                       #{row.rank}
                     </td>
-                    <td className="py-2.5 px-4 font-semibold text-sm text-white">
+                    <td className="py-2.5 px-4 font-semibold text-sm text-on-surface">
                       {row.teamName}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono text-sm text-slate-200 tabular-nums">
+                    <td className="py-2.5 px-4 text-right font-mono text-sm text-on-surface tabular-nums">
                       {row.kills}
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono text-sm text-tertiary tabular-nums">
@@ -516,19 +516,19 @@ export function AdminLeaderboardsSection({
       </section>
 
       {/* Collapsible Scoring Rules Accordion */}
-      <div className="rounded-lg bg-[#141720] border border-white/10 overflow-hidden">
+      <div className="rounded-lg bg-surface-container-lowest border border-outline-variant/60 overflow-hidden">
         <button
           type="button"
           aria-expanded={scoringAccordionOpen}
           onClick={() => setScoringAccordionOpen((o) => !o)}
-          className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-white/[0.02] cursor-pointer"
+          className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-surface-container-low/70 cursor-pointer"
         >
-          <span className="text-sm font-semibold text-white">
+          <span className="text-sm font-semibold text-on-surface">
             Scoring Rules Configuration (Kills: {scoringRules.killPoints}pt · #1 Place:{' '}
             {scoringRules.placementPointsByRank[1] ?? 10}pt)
           </span>
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 transition-transform ${
+            className={`w-4 h-4 text-outline transition-transform ${
               scoringAccordionOpen ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
@@ -538,10 +538,10 @@ export function AdminLeaderboardsSection({
         {scoringAccordionOpen && (
           <form
             onSubmit={handleSaveScoringRules}
-            className="p-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-3 items-end"
+            className="p-4 border-t border-outline-variant/60 grid grid-cols-2 sm:grid-cols-5 gap-3 items-end"
           >
             <div className="flex flex-col gap-1">
-              <label htmlFor="sc-kill" className="text-xs text-slate-300">
+              <label htmlFor="sc-kill" className="text-xs text-on-surface-variant">
                 Pts per Kill
               </label>
               <input
@@ -550,11 +550,11 @@ export function AdminLeaderboardsSection({
                 min={0}
                 value={killPts}
                 onChange={(e) => setKillPts(Number(e.target.value))}
-                className="px-3 py-1.5 rounded bg-[#0E1016] border border-white/15 font-mono text-sm text-white"
+                className="px-3 py-1.5 rounded bg-surface-container-low border border-outline-variant font-mono text-sm text-on-surface"
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="sc-r1" className="text-xs text-slate-300">
+              <label htmlFor="sc-r1" className="text-xs text-on-surface-variant">
                 #1 Placement Pts
               </label>
               <input
@@ -563,11 +563,11 @@ export function AdminLeaderboardsSection({
                 min={0}
                 value={rank1Pts}
                 onChange={(e) => setRank1Pts(Number(e.target.value))}
-                className="px-3 py-1.5 rounded bg-[#0E1016] border border-white/15 font-mono text-sm text-white"
+                className="px-3 py-1.5 rounded bg-surface-container-low border border-outline-variant font-mono text-sm text-on-surface"
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="sc-r2" className="text-xs text-slate-300">
+              <label htmlFor="sc-r2" className="text-xs text-on-surface-variant">
                 #2 Placement Pts
               </label>
               <input
@@ -576,11 +576,11 @@ export function AdminLeaderboardsSection({
                 min={0}
                 value={rank2Pts}
                 onChange={(e) => setRank2Pts(Number(e.target.value))}
-                className="px-3 py-1.5 rounded bg-[#0E1016] border border-white/15 font-mono text-sm text-white"
+                className="px-3 py-1.5 rounded bg-surface-container-low border border-outline-variant font-mono text-sm text-on-surface"
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="sc-pen" className="text-xs text-slate-300">
+              <label htmlFor="sc-pen" className="text-xs text-on-surface-variant">
                 Late Check-In Penalty
               </label>
               <input
@@ -589,13 +589,13 @@ export function AdminLeaderboardsSection({
                 min={0}
                 value={latePenalty}
                 onChange={(e) => setLatePenalty(Number(e.target.value))}
-                className="px-3 py-1.5 rounded bg-[#0E1016] border border-white/15 font-mono text-sm text-white"
+                className="px-3 py-1.5 rounded bg-surface-container-low border border-outline-variant font-mono text-sm text-on-surface"
               />
             </div>
             {canManage && (
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-md bg-[#1C212E] border border-volt/50 text-volt text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-md bg-surface-container border border-volt/50 text-volt text-xs font-semibold cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" aria-hidden="true" />
                 Save Rules
@@ -607,24 +607,24 @@ export function AdminLeaderboardsSection({
 
       {/* Score Change Audit History */}
       {scoreAuditHistory.length > 0 && (
-        <section className="p-4 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-2">
+        <section className="p-4 rounded-lg bg-surface-container-lowest border border-outline-variant/60 flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-tertiary" aria-hidden="true" />
-            <h3 className="font-headline text-sm text-white">Score Change Audit History</h3>
+            <h3 className="font-headline text-sm text-on-surface">Score Change Audit History</h3>
           </div>
-          <div className="divide-y divide-white/10">
+          <div className="divide-y divide-outline-variant/40">
             {scoreAuditHistory.slice(0, 6).map((item) => (
               <div key={item.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
-                  <span className="font-semibold text-white">{item.teamName}</span>{' '}
-                  <span className="text-slate-400">({item.tournamentTitle})</span>
-                  <span className="block text-slate-400">{item.reason}</span>
+                  <span className="font-semibold text-on-surface">{item.teamName}</span>{' '}
+                  <span className="text-outline">({item.tournamentTitle})</span>
+                  <span className="block text-outline">{item.reason}</span>
                 </div>
                 <div className="text-right font-mono">
                   <span className="text-tertiary">
                     {item.previousTotal} → {item.newTotal} pts
                   </span>
-                  <span className="block text-slate-500">
+                  <span className="block text-outline">
                     {item.actorName} · {new Date(item.timestamp).toLocaleString('en-IN')}
                   </span>
                 </div>
@@ -640,13 +640,13 @@ export function AdminLeaderboardsSection({
           role="dialog"
           aria-modal="true"
           aria-labelledby="preview-results-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/60"
         >
-          <div className="max-w-2xl w-full rounded-lg bg-[#141720] border border-volt/50 p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="max-w-2xl w-full rounded-lg bg-surface-container-lowest border border-volt/50 p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3 border-b border-outline-variant/60 pb-3">
               <div>
                 <span className="font-mono text-xs text-tertiary">PUBLIC LEADERBOARD PREVIEW</span>
-                <h3 id="preview-results-title" className="font-headline text-lg text-white">
+                <h3 id="preview-results-title" className="font-headline text-lg text-on-surface">
                   Review Before Publishing Results
                 </h3>
               </div>
@@ -654,16 +654,16 @@ export function AdminLeaderboardsSection({
                 type="button"
                 onClick={() => setPreviewOpen(false)}
                 aria-label="Close results preview"
-                className="p-1.5 rounded bg-[#1C212E] text-slate-300 hover:text-white cursor-pointer"
+                className="p-1.5 rounded bg-surface-container text-on-surface-variant hover:text-on-surface cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="overflow-x-auto rounded border border-white/10">
+            <div className="overflow-x-auto rounded border border-outline-variant/60">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="bg-[#0E1016] border-b border-white/10">
+                  <tr className="bg-surface-container-low border-b border-outline-variant/60">
                     <th className="py-2 px-3 font-mono text-xs text-tertiary">RANK</th>
                     <th className="py-2 px-3 font-mono text-xs text-tertiary">TEAM</th>
                     <th className="py-2 px-3 font-mono text-xs text-tertiary text-right">KILLS</th>
@@ -672,11 +672,11 @@ export function AdminLeaderboardsSection({
                     <th className="py-2 px-3 font-mono text-xs text-tertiary text-right">TOTAL</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/10">
+                <tbody className="divide-y divide-outline-variant/40">
                   {rankings.map((r) => (
                     <tr key={r.teamName}>
                       <td className="py-2 px-3 font-mono text-volt">#{r.rank}</td>
-                      <td className="py-2 px-3 text-white font-medium">{r.teamName}</td>
+                      <td className="py-2 px-3 text-on-surface font-medium">{r.teamName}</td>
                       <td className="py-2 px-3 text-right font-mono">{r.kills}</td>
                       <td className="py-2 px-3 text-right font-mono text-tertiary">
                         {r.placementPts}
@@ -697,7 +697,7 @@ export function AdminLeaderboardsSection({
               <button
                 type="button"
                 onClick={() => setPreviewOpen(false)}
-                className="px-4 py-2 rounded-md bg-[#1C212E] text-slate-200 text-sm font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-md bg-surface-container text-on-surface text-sm font-semibold cursor-pointer"
               >
                 Back to Edit
               </button>

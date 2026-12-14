@@ -202,12 +202,12 @@ export function AdminConsole({
         onLogout={handleLogout}
       >
         {errorMsg ? (
-          <div className="p-6 rounded-lg bg-[#141720] border border-error/50 flex flex-col items-start gap-3">
+          <div className="p-6 rounded-lg bg-surface-container-lowest border border-error/50 flex flex-col items-start gap-3">
             <div className="flex items-center gap-2 text-error">
               <AlertTriangle className="w-5 h-5" aria-hidden="true" />
               <span className="font-semibold text-base">Unable to load console</span>
             </div>
-            <p className="text-sm text-slate-300">{errorMsg}</p>
+            <p className="text-sm text-on-surface-variant">{errorMsg}</p>
             <button
               type="button"
               onClick={() => void fetchDashboard(adminToken)}
@@ -328,10 +328,10 @@ export function AdminConsole({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg bg-[#141720] border border-volt/60 flex items-center gap-2.5 max-w-sm shadow-lg"
+          className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg bg-surface-container-lowest border border-volt/60 flex items-center gap-2.5 max-w-sm shadow-lg"
         >
           <CheckCircle2 className="w-5 h-5 text-volt shrink-0" aria-hidden="true" />
-          <span className="text-sm text-white">{toastMsg}</span>
+          <span className="text-sm text-on-surface">{toastMsg}</span>
         </div>
       )}
     </>

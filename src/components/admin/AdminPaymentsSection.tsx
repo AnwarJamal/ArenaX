@@ -68,7 +68,7 @@ function SandboxStatusPill({ status }: { status: SandboxRequestStatus }) {
       );
     case 'cancelled':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 border border-white/15 font-mono text-[11px] uppercase text-slate-400 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono text-[11px] uppercase text-outline whitespace-nowrap">
           <XCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
           Cancelled
         </span>
@@ -383,7 +383,7 @@ export function AdminPaymentsSection({
   return (
     <div className="flex flex-col gap-5">
       {/* Sandbox Safety Header */}
-      <div className="p-4 rounded-lg bg-[#141720] border border-tertiary/40 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 rounded-lg bg-surface-container-lowest border border-tertiary/40 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="w-9 h-9 rounded-md bg-tertiary/15 border border-tertiary/40 flex items-center justify-center shrink-0">
             <ShieldAlert className="w-5 h-5 text-tertiary" aria-hidden="true" />
@@ -397,7 +397,7 @@ export function AdminPaymentsSection({
                 REAL MONEY DISABLED
               </span>
             </div>
-            <p className="text-xs text-slate-300 mt-0.5">{SANDBOX_VIRTUAL_CURRENCY_NOTICE}</p>
+            <p className="text-xs text-on-surface-variant mt-0.5">{SANDBOX_VIRTUAL_CURRENCY_NOTICE}</p>
           </div>
         </div>
 
@@ -406,7 +406,7 @@ export function AdminPaymentsSection({
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleSimulate('deposit')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#1C212E] border border-volt/50 text-volt hover:bg-volt/10 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-surface-container border border-volt/50 text-volt hover:bg-volt/10 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
             Simulate Deposit
@@ -415,7 +415,7 @@ export function AdminPaymentsSection({
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleSimulate('withdrawal')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#1C212E] border border-tertiary/50 text-tertiary hover:bg-tertiary/10 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-surface-container border border-tertiary/50 text-tertiary hover:bg-tertiary/10 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
             Simulate Withdrawal
@@ -425,35 +425,35 @@ export function AdminPaymentsSection({
 
       {/* Simulated Transaction Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="p-3.5 rounded-lg bg-[#141720] border border-warning/40">
-          <span className="block text-[11px] font-mono text-slate-400">PENDING DEPOSITS</span>
+        <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-warning/40">
+          <span className="block text-[11px] font-mono text-outline">PENDING DEPOSITS</span>
           <span className="font-headline text-2xl text-warning tabular-nums">
             {stats.pendingDeposits}
           </span>
         </div>
-        <div className="p-3.5 rounded-lg bg-[#141720] border border-tertiary/40">
-          <span className="block text-[11px] font-mono text-slate-400">PENDING WITHDRAWALS</span>
+        <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-tertiary/40">
+          <span className="block text-[11px] font-mono text-outline">PENDING WITHDRAWALS</span>
           <span className="font-headline text-2xl text-tertiary tabular-nums">
             {stats.pendingWithdrawals}
           </span>
         </div>
-        <div className="p-3.5 rounded-lg bg-[#141720] border border-volt/40">
-          <span className="block text-[11px] font-mono text-slate-400">APPROVED DEPOSITS</span>
+        <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-volt/40">
+          <span className="block text-[11px] font-mono text-outline">APPROVED DEPOSITS</span>
           <span className="font-headline text-2xl text-volt tabular-nums">
             {stats.approvedDepositsVolume.toLocaleString('en-IN')}
           </span>
-          <span className="block text-[10px] font-mono text-slate-400">Demo Credits</span>
+          <span className="block text-[10px] font-mono text-outline">Demo Credits</span>
         </div>
-        <div className="p-3.5 rounded-lg bg-[#141720] border border-success/40">
-          <span className="block text-[11px] font-mono text-slate-400">APPROVED WITHDRAWALS</span>
+        <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-success/40">
+          <span className="block text-[11px] font-mono text-outline">APPROVED WITHDRAWALS</span>
           <span className="font-headline text-2xl text-success tabular-nums">
             {stats.approvedWithdrawalsVolume.toLocaleString('en-IN')}
           </span>
-          <span className="block text-[10px] font-mono text-slate-400">Demo Credits</span>
+          <span className="block text-[10px] font-mono text-outline">Demo Credits</span>
         </div>
-        <div className="p-3.5 rounded-lg bg-[#141720] border border-white/10 col-span-2 lg:col-span-1">
-          <span className="block text-[11px] font-mono text-slate-400">REJECTED / CANCELLED</span>
-          <span className="font-headline text-2xl text-slate-200 tabular-nums">
+        <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 col-span-2 lg:col-span-1">
+          <span className="block text-[11px] font-mono text-outline">REJECTED / CANCELLED</span>
+          <span className="font-headline text-2xl text-on-surface tabular-nums">
             {stats.rejectedCount + stats.cancelledCount}
           </span>
         </div>
@@ -463,7 +463,7 @@ export function AdminPaymentsSection({
       <div
         role="tablist"
         aria-label="Admin payments and requests sections"
-        className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3"
+        className="flex flex-wrap items-center gap-2 border-b border-outline-variant/60 pb-3"
       >
         <button
           type="button"
@@ -473,7 +473,7 @@ export function AdminPaymentsSection({
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold border cursor-pointer ${
             activeTab === 'deposits'
               ? 'bg-volt/15 text-volt border-volt/60'
-              : 'bg-[#141720] text-slate-300 border-white/10 hover:border-white/25'
+              : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant/60 hover:border-outline'
           }`}
         >
           <ArrowDownLeft className="w-4 h-4" aria-hidden="true" />
@@ -493,7 +493,7 @@ export function AdminPaymentsSection({
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold border cursor-pointer ${
             activeTab === 'withdrawals'
               ? 'bg-tertiary/15 text-tertiary border-tertiary/60'
-              : 'bg-[#141720] text-slate-300 border-white/10 hover:border-white/25'
+              : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant/60 hover:border-outline'
           }`}
         >
           <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -513,7 +513,7 @@ export function AdminPaymentsSection({
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold border cursor-pointer ${
             activeTab === 'history'
               ? 'bg-volt/15 text-volt border-volt/60'
-              : 'bg-[#141720] text-slate-300 border-white/10 hover:border-white/25'
+              : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant/60 hover:border-outline'
           }`}
         >
           <History className="w-4 h-4" aria-hidden="true" />
@@ -528,7 +528,7 @@ export function AdminPaymentsSection({
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold border cursor-pointer ${
             activeTab === 'settings'
               ? 'bg-volt/15 text-volt border-volt/60'
-              : 'bg-[#141720] text-slate-300 border-white/10 hover:border-white/25'
+              : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant/60 hover:border-outline'
           }`}
         >
           <Settings className="w-4 h-4" aria-hidden="true" />
@@ -543,7 +543,7 @@ export function AdminPaymentsSection({
       )}
 
       {loading ? (
-        <div className="p-10 rounded-lg bg-[#141720] border border-white/10 text-center text-sm text-slate-400">
+        <div className="p-10 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-center text-sm text-outline">
           Loading Sandbox Payment &amp; Withdrawal queue...
         </div>
       ) : (
@@ -554,7 +554,7 @@ export function AdminPaymentsSection({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="relative flex-1 min-w-[220px] max-w-sm">
                   <Search
-                    className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+                    className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
@@ -563,7 +563,7 @@ export function AdminPaymentsSection({
                     value={depositSearch}
                     onChange={(e) => setDepositSearch(e.target.value)}
                     placeholder="Search TX ID, sample ref, player..."
-                    className="w-full pl-9 pr-3 py-2 rounded-md bg-[#141720] border border-white/15 text-xs text-white"
+                    className="w-full pl-9 pr-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-xs text-on-surface"
                   />
                 </div>
                 <select
@@ -572,7 +572,7 @@ export function AdminPaymentsSection({
                   onChange={(e) =>
                     setDepositStatusFilter(e.target.value as 'all' | SandboxRequestStatus)
                   }
-                  className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-xs text-white"
+                  className="px-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-xs text-on-surface"
                 >
                   <option value="all">All Statuses</option>
                   <option value="pending">Pending</option>
@@ -583,18 +583,18 @@ export function AdminPaymentsSection({
               </div>
 
               {depositRequests.length === 0 ? (
-                <div className="p-8 rounded-lg bg-[#141720] border border-white/10 text-center flex flex-col items-center gap-2">
+                <div className="p-8 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-center flex flex-col items-center gap-2">
                   <Wallet className="w-7 h-7 text-volt" aria-hidden="true" />
-                  <p className="font-headline text-base text-white">No Deposit Requests Found</p>
-                  <p className="text-xs text-slate-400 max-w-md">
+                  <p className="font-headline text-base text-on-surface">No Deposit Requests Found</p>
+                  <p className="text-xs text-outline max-w-md">
                     Players can submit test deposit requests from the Wallet section, or you can click &ldquo;Simulate Deposit&rdquo; above to queue one immediately.
                   </p>
                 </div>
               ) : (
-                <div className="rounded-lg bg-[#141720] border border-white/10 overflow-x-auto">
+                <div className="rounded-lg bg-surface-container-lowest border border-outline-variant/60 overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-white/10 bg-[#181C26]">
+                      <tr className="border-b border-outline-variant/60 bg-surface-container-low">
                         <th className="py-2.5 px-4 font-mono text-tertiary">TX ID &amp; TIME</th>
                         <th className="py-2.5 px-4 font-mono text-tertiary">PLAYER</th>
                         <th className="py-2.5 px-4 font-mono text-tertiary">SAMPLE REF</th>
@@ -604,18 +604,18 @@ export function AdminPaymentsSection({
                         <th className="py-2.5 px-4 font-mono text-tertiary text-right">ACTIONS</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/10">
+                    <tbody className="divide-y divide-outline-variant/40">
                       {depositRequests.map((req) => (
-                        <tr key={req.id} className="hover:bg-white/[0.02]">
+                        <tr key={req.id} className="hover:bg-surface-container-low/70">
                           <td className="py-3 px-4 align-top">
                             <div className="font-mono text-volt font-semibold">{req.txId}</div>
-                            <div className="font-mono text-[11px] text-slate-400">
+                            <div className="font-mono text-[11px] text-outline">
                               {new Date(req.createdAt).toLocaleString('en-IN')}
                             </div>
                           </td>
                           <td className="py-3 px-4 align-top">
-                            <div className="font-semibold text-white">{req.userName}</div>
-                            <div className="font-mono text-[11px] text-slate-400">{req.userEmail}</div>
+                            <div className="font-semibold text-on-surface">{req.userName}</div>
+                            <div className="font-mono text-[11px] text-outline">{req.userEmail}</div>
                           </td>
                           <td className="py-3 px-4 align-top font-mono text-tertiary">
                             {req.reference}
@@ -628,19 +628,19 @@ export function AdminPaymentsSection({
                               <button
                                 type="button"
                                 onClick={() => setInspectScreenshot(req)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 hover:border-tertiary text-tertiary cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container border border-outline-variant hover:border-tertiary text-tertiary cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                                 View Slip
                               </button>
                             ) : (
-                              <span className="text-slate-500">None</span>
+                              <span className="text-outline">None</span>
                             )}
                           </td>
                           <td className="py-3 px-4 align-top">
                             <SandboxStatusPill status={req.status} />
                             {req.adminRemark && (
-                              <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+                              <p className="text-[11px] text-outline mt-1 max-w-xs">
                                 {req.adminRemark}
                               </p>
                             )}
@@ -658,20 +658,20 @@ export function AdminPaymentsSection({
                                 <button
                                   type="button"
                                   onClick={() => openDecisionDialog(req, 'reject')}
-                                  className="px-2.5 py-1 rounded bg-[#1C212E] border border-error/50 text-error font-semibold cursor-pointer"
+                                  className="px-2.5 py-1 rounded bg-surface-container border border-error/50 text-error font-semibold cursor-pointer"
                                 >
                                   Reject
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => openDecisionDialog(req, 'cancel')}
-                                  className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-300 font-semibold cursor-pointer"
+                                  className="px-2.5 py-1 rounded bg-surface-container border border-outline-variant text-on-surface-variant font-semibold cursor-pointer"
                                 >
                                   Cancel
                                 </button>
                               </div>
                             ) : (
-                              <span className="font-mono text-[11px] text-slate-500">
+                              <span className="font-mono text-[11px] text-outline">
                                 {req.reviewedBy || 'Reviewed'}
                               </span>
                             )}
@@ -691,7 +691,7 @@ export function AdminPaymentsSection({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="relative flex-1 min-w-[220px] max-w-sm">
                   <Search
-                    className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+                    className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
@@ -700,7 +700,7 @@ export function AdminPaymentsSection({
                     value={withdrawalSearch}
                     onChange={(e) => setWithdrawalSearch(e.target.value)}
                     placeholder="Search Request ID, player, note..."
-                    className="w-full pl-9 pr-3 py-2 rounded-md bg-[#141720] border border-white/15 text-xs text-white"
+                    className="w-full pl-9 pr-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-xs text-on-surface"
                   />
                 </div>
                 <select
@@ -709,7 +709,7 @@ export function AdminPaymentsSection({
                   onChange={(e) =>
                     setWithdrawalStatusFilter(e.target.value as 'all' | SandboxRequestStatus)
                   }
-                  className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-xs text-white"
+                  className="px-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-xs text-on-surface"
                 >
                   <option value="all">All Statuses</option>
                   <option value="pending">Pending</option>
@@ -720,18 +720,18 @@ export function AdminPaymentsSection({
               </div>
 
               {withdrawalRequests.length === 0 ? (
-                <div className="p-8 rounded-lg bg-[#141720] border border-white/10 text-center flex flex-col items-center gap-2">
+                <div className="p-8 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-center flex flex-col items-center gap-2">
                   <ArrowUpRight className="w-7 h-7 text-tertiary" aria-hidden="true" />
-                  <p className="font-headline text-base text-white">No Withdrawal Requests Found</p>
-                  <p className="text-xs text-slate-400 max-w-md">
+                  <p className="font-headline text-base text-on-surface">No Withdrawal Requests Found</p>
+                  <p className="text-xs text-outline max-w-md">
                     Simulated test credit withdrawal requests appear here for admin review. Click &ldquo;Simulate Withdrawal&rdquo; above to test this workflow.
                   </p>
                 </div>
               ) : (
-                <div className="rounded-lg bg-[#141720] border border-white/10 overflow-x-auto">
+                <div className="rounded-lg bg-surface-container-lowest border border-outline-variant/60 overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-white/10 bg-[#181C26]">
+                      <tr className="border-b border-outline-variant/60 bg-surface-container-low">
                         <th className="py-2.5 px-4 font-mono text-tertiary">REQUEST ID &amp; DATE</th>
                         <th className="py-2.5 px-4 font-mono text-tertiary">PLAYER &amp; DEMO BAL</th>
                         <th className="py-2.5 px-4 font-mono text-tertiary">NOTE</th>
@@ -740,7 +740,7 @@ export function AdminPaymentsSection({
                         <th className="py-2.5 px-4 font-mono text-tertiary text-right">ACTIONS</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/10">
+                    <tbody className="divide-y divide-outline-variant/40">
                       {withdrawalRequests.map((req) => {
                         const playerWallet = walletByUid.get(req.userUid);
                         const currentDemoBal = playerWallet?.demoBalance ?? req.balanceBefore ?? 0;
@@ -748,23 +748,23 @@ export function AdminPaymentsSection({
                           req.status === 'pending' && req.amount > currentDemoBal;
 
                         return (
-                          <tr key={req.id} className="hover:bg-white/[0.02]">
+                          <tr key={req.id} className="hover:bg-surface-container-low/70">
                             <td className="py-3 px-4 align-top">
                               <div className="font-mono text-tertiary font-semibold">{req.txId}</div>
-                              <div className="font-mono text-[11px] text-slate-400">
+                              <div className="font-mono text-[11px] text-outline">
                                 {new Date(req.createdAt).toLocaleString('en-IN')}
                               </div>
                             </td>
                             <td className="py-3 px-4 align-top">
-                              <div className="font-semibold text-white">{req.userName}</div>
-                              <div className="font-mono text-[11px] text-slate-400">
+                              <div className="font-semibold text-on-surface">{req.userName}</div>
+                              <div className="font-mono text-[11px] text-outline">
                                 {req.userEmail}
                               </div>
                               <div className="font-mono text-[11px] text-volt mt-0.5 tabular-nums">
                                 Available: {currentDemoBal.toLocaleString('en-IN')} Credits
                               </div>
                             </td>
-                            <td className="py-3 px-4 align-top text-slate-300 max-w-xs">
+                            <td className="py-3 px-4 align-top text-on-surface-variant max-w-xs">
                               {req.note || 'Sandbox test withdrawal'}
                               {exceedsBalance && (
                                 <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-error/15 border border-error/40 text-[10px] font-mono text-error">
@@ -779,7 +779,7 @@ export function AdminPaymentsSection({
                             <td className="py-3 px-4 align-top">
                               <SandboxStatusPill status={req.status} />
                               {req.adminRemark && (
-                                <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+                                <p className="text-[11px] text-outline mt-1 max-w-xs">
                                   {req.adminRemark}
                                 </p>
                               )}
@@ -803,20 +803,20 @@ export function AdminPaymentsSection({
                                   <button
                                     type="button"
                                     onClick={() => openDecisionDialog(req, 'reject')}
-                                    className="px-2.5 py-1 rounded bg-[#1C212E] border border-error/50 text-error font-semibold cursor-pointer"
+                                    className="px-2.5 py-1 rounded bg-surface-container border border-error/50 text-error font-semibold cursor-pointer"
                                   >
                                     Reject
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => openDecisionDialog(req, 'cancel')}
-                                    className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-300 font-semibold cursor-pointer"
+                                    className="px-2.5 py-1 rounded bg-surface-container border border-outline-variant text-on-surface-variant font-semibold cursor-pointer"
                                   >
                                     Cancel
                                   </button>
                                 </div>
                               ) : (
-                                <span className="font-mono text-[11px] text-slate-500">
+                                <span className="font-mono text-[11px] text-outline">
                                   {req.reviewedBy || 'Reviewed'}
                                 </span>
                               )}
@@ -834,9 +834,9 @@ export function AdminPaymentsSection({
           {/* TAB 3: TRANSACTION HISTORY + CSV EXPORT + AUDIT LOGS */}
           {activeTab === 'history' && (
             <div className="flex flex-col gap-5">
-              <div className="p-4 rounded-lg bg-[#141720] border border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+              <div className="p-4 rounded-lg bg-surface-container-lowest border border-outline-variant/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
                 <div className="lg:col-span-2 flex flex-col gap-1">
-                  <label htmlFor="sbx-hist-search" className="text-[11px] font-mono text-slate-400">
+                  <label htmlFor="sbx-hist-search" className="text-[11px] font-mono text-outline">
                     SEARCH TRANSACTIONS
                   </label>
                   <input
@@ -845,12 +845,12 @@ export function AdminPaymentsSection({
                     value={historySearch}
                     onChange={(e) => setHistorySearch(e.target.value)}
                     placeholder="TX ID, player, ref, remark..."
-                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                    className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-xs text-on-surface"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="sbx-hist-type" className="text-[11px] font-mono text-slate-400">
+                  <label htmlFor="sbx-hist-type" className="text-[11px] font-mono text-outline">
                     TYPE
                   </label>
                   <select
@@ -859,7 +859,7 @@ export function AdminPaymentsSection({
                     onChange={(e) =>
                       setHistoryKindFilter(e.target.value as 'all' | SandboxRequestKind)
                     }
-                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                    className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-xs text-on-surface"
                   >
                     <option value="all">All Types</option>
                     <option value="deposit">Deposits</option>
@@ -868,7 +868,7 @@ export function AdminPaymentsSection({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="sbx-hist-status" className="text-[11px] font-mono text-slate-400">
+                  <label htmlFor="sbx-hist-status" className="text-[11px] font-mono text-outline">
                     STATUS
                   </label>
                   <select
@@ -877,7 +877,7 @@ export function AdminPaymentsSection({
                     onChange={(e) =>
                       setHistoryStatusFilter(e.target.value as 'all' | SandboxRequestStatus)
                     }
-                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                    className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-xs text-on-surface"
                   >
                     <option value="all">All Statuses</option>
                     <option value="pending">Pending</option>
@@ -888,7 +888,7 @@ export function AdminPaymentsSection({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="sbx-date-from" className="text-[11px] font-mono text-slate-400">
+                  <label htmlFor="sbx-date-from" className="text-[11px] font-mono text-outline">
                     FROM DATE
                   </label>
                   <input
@@ -896,12 +896,12 @@ export function AdminPaymentsSection({
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
-                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                    className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-xs text-on-surface"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="sbx-date-to" className="text-[11px] font-mono text-slate-400">
+                  <label htmlFor="sbx-date-to" className="text-[11px] font-mono text-outline">
                     TO DATE
                   </label>
                   <input
@@ -909,13 +909,13 @@ export function AdminPaymentsSection({
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
-                    className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                    className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-xs text-on-surface"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-outline">
                   Showing {historyRequests.length} of {allRequests.length} simulated sandbox records
                 </span>
                 <div className="flex items-center gap-2">
@@ -933,7 +933,7 @@ export function AdminPaymentsSection({
                         setDateFrom('');
                         setDateTo('');
                       }}
-                      className="px-3 py-1.5 rounded-md bg-[#1C212E] border border-white/15 text-xs text-slate-200 cursor-pointer"
+                      className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant text-xs text-on-surface cursor-pointer"
                     >
                       Reset Filters
                     </button>
@@ -949,10 +949,10 @@ export function AdminPaymentsSection({
                 </div>
               </div>
 
-              <div className="rounded-lg bg-[#141720] border border-white/10 overflow-x-auto">
+              <div className="rounded-lg bg-surface-container-lowest border border-outline-variant/60 overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-white/10 bg-[#181C26]">
+                    <tr className="border-b border-outline-variant/60 bg-surface-container-low">
                       <th className="py-2.5 px-4 font-mono text-tertiary">TX ID</th>
                       <th className="py-2.5 px-4 font-mono text-tertiary">TYPE</th>
                       <th className="py-2.5 px-4 font-mono text-tertiary">PLAYER</th>
@@ -962,19 +962,19 @@ export function AdminPaymentsSection({
                       <th className="py-2.5 px-4 font-mono text-tertiary">ADMIN REMARKS</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/10">
+                  <tbody className="divide-y divide-outline-variant/40">
                     {historyRequests.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-slate-400">
+                        <td colSpan={7} className="py-8 text-center text-outline">
                           No simulated transactions match your current filters.
                         </td>
                       </tr>
                     ) : (
                       historyRequests.map((req) => (
-                        <tr key={req.id} className="hover:bg-white/[0.02]">
+                        <tr key={req.id} className="hover:bg-surface-container-low/70">
                           <td className="py-2.5 px-4 align-top">
                             <div className="font-mono text-tertiary">{req.txId}</div>
-                            <div className="font-mono text-[10px] text-slate-500">
+                            <div className="font-mono text-[10px] text-outline">
                               {new Date(req.createdAt).toLocaleString('en-IN')}
                             </div>
                           </td>
@@ -988,20 +988,20 @@ export function AdminPaymentsSection({
                             </span>
                           </td>
                           <td className="py-2.5 px-4 align-top">
-                            <div className="text-white font-medium">{req.userName}</div>
-                            <div className="font-mono text-[10px] text-slate-400">{req.userEmail}</div>
+                            <div className="text-on-surface font-medium">{req.userName}</div>
+                            <div className="font-mono text-[10px] text-outline">{req.userEmail}</div>
                           </td>
-                          <td className="py-2.5 px-4 align-top font-mono text-slate-300">
+                          <td className="py-2.5 px-4 align-top font-mono text-on-surface-variant">
                             {req.reference}
                           </td>
-                          <td className="py-2.5 px-4 align-top text-right font-mono tabular-nums text-white">
+                          <td className="py-2.5 px-4 align-top text-right font-mono tabular-nums text-on-surface">
                             {req.kind === 'deposit' ? '+' : '-'}
                             {req.amount.toLocaleString('en-IN')}
                           </td>
                           <td className="py-2.5 px-4 align-top">
                             <SandboxStatusPill status={req.status} />
                           </td>
-                          <td className="py-2.5 px-4 align-top text-slate-300 max-w-xs">
+                          <td className="py-2.5 px-4 align-top text-on-surface-variant max-w-xs">
                             {req.adminRemark || '—'}
                           </td>
                         </tr>
@@ -1012,19 +1012,19 @@ export function AdminPaymentsSection({
               </div>
 
               {/* Immutable Sandbox Audit Trail */}
-              <div className="rounded-lg bg-[#141720] border border-white/10 p-4 flex flex-col gap-3">
+              <div className="rounded-lg bg-surface-container-lowest border border-outline-variant/60 p-4 flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-volt" aria-hidden="true" />
-                    <h3 className="font-headline text-sm text-white">
+                    <h3 className="font-headline text-sm text-on-surface">
                       Payment &amp; Withdrawal Audit Logs ({auditLogs.length})
                     </h3>
                   </div>
-                  <span className="font-mono text-[10px] text-slate-400">IMMUTABLE TRAIL</span>
+                  <span className="font-mono text-[10px] text-outline">IMMUTABLE TRAIL</span>
                 </div>
-                <div className="max-h-56 overflow-y-auto divide-y divide-white/10 text-xs">
+                <div className="max-h-56 overflow-y-auto divide-y divide-outline-variant/40 text-xs">
                   {auditLogs.length === 0 ? (
-                    <p className="py-4 text-center text-slate-400">
+                    <p className="py-4 text-center text-outline">
                       No sandbox payment audit entries recorded yet.
                     </p>
                   ) : (
@@ -1033,9 +1033,9 @@ export function AdminPaymentsSection({
                         <div className="min-w-0">
                           <span className="font-mono text-volt">{entry.action}</span>{' '}
                           <span className="font-mono text-tertiary">({entry.targetId})</span>{' '}
-                          <span className="text-slate-300">— {entry.detail}</span>
+                          <span className="text-on-surface-variant">— {entry.detail}</span>
                         </div>
-                        <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                        <span className="font-mono text-[10px] text-outline shrink-0">
                           {entry.actorEmail} · {new Date(entry.createdAt).toLocaleString('en-IN')}
                         </span>
                       </div>
@@ -1050,12 +1050,12 @@ export function AdminPaymentsSection({
           {activeTab === 'settings' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Locked Sandbox Safety Guards */}
-              <div className="lg:col-span-5 p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-3">
+              <div className="lg:col-span-5 p-5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 flex flex-col gap-3">
                 <div className="flex items-center gap-2">
                   <Lock className="w-4 h-4 text-volt" aria-hidden="true" />
-                  <h3 className="font-headline text-base text-white">Sandbox Safety Locks</h3>
+                  <h3 className="font-headline text-base text-on-surface">Sandbox Safety Locks</h3>
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-outline">
                   Real-money capabilities are permanently disabled in Sandbox Mode to keep testing safe and compliant.
                 </p>
 
@@ -1068,9 +1068,9 @@ export function AdminPaymentsSection({
                   ].map((guard) => (
                     <div
                       key={guard.label}
-                      className="p-3 rounded-md bg-[#0E1016] border border-white/10 flex items-center justify-between gap-2"
+                      className="p-3 rounded-md bg-surface-container-low border border-outline-variant/60 flex items-center justify-between gap-2"
                     >
-                      <span className="text-slate-200 font-medium">{guard.label}</span>
+                      <span className="text-on-surface font-medium">{guard.label}</span>
                       <span className="px-2 py-0.5 rounded bg-error/15 border border-error/40 font-mono text-[10px] text-error">
                         {guard.status}
                       </span>
@@ -1078,7 +1078,7 @@ export function AdminPaymentsSection({
                   ))}
                 </div>
 
-                <p className="text-[11px] font-mono text-slate-500">
+                <p className="text-[11px] font-mono text-outline">
                   Last updated by {settings.updatedBy} ·{' '}
                   {new Date(settings.updatedAt).toLocaleString('en-IN')}
                 </p>
@@ -1087,26 +1087,26 @@ export function AdminPaymentsSection({
               {/* Editable Test Credit Controls */}
               <form
                 onSubmit={handleSaveSettings}
-                className="lg:col-span-7 p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-4"
+                className="lg:col-span-7 p-5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 flex flex-col gap-4"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="font-headline text-base text-white">
+                  <h3 className="font-headline text-base text-on-surface">
                     Demo Credit &amp; Request Rules
                   </h3>
                   <span className="font-mono text-[11px] text-tertiary">VIRTUAL CREDITS ONLY</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <label className="flex items-center justify-between p-3 rounded-md bg-[#0E1016] border border-white/10 cursor-pointer">
-                    <span className="text-slate-200 font-medium">Allow Simulated Deposits</span>
+                  <label className="flex items-center justify-between p-3 rounded-md bg-surface-container-low border border-outline-variant/60 cursor-pointer">
+                    <span className="text-on-surface font-medium">Allow Simulated Deposits</span>
                     <input
                       type="checkbox"
                       checked={depositsEnabled}
                       onChange={(e) => setDepositsEnabled(e.target.checked)}
                     />
                   </label>
-                  <label className="flex items-center justify-between p-3 rounded-md bg-[#0E1016] border border-white/10 cursor-pointer">
-                    <span className="text-slate-200 font-medium">Allow Simulated Withdrawals</span>
+                  <label className="flex items-center justify-between p-3 rounded-md bg-surface-container-low border border-outline-variant/60 cursor-pointer">
+                    <span className="text-on-surface font-medium">Allow Simulated Withdrawals</span>
                     <input
                       type="checkbox"
                       checked={withdrawalsEnabled}
@@ -1115,12 +1115,12 @@ export function AdminPaymentsSection({
                   </label>
                 </div>
 
-                <label className="flex items-center justify-between p-3 rounded-md bg-[#0E1016] border border-white/10 cursor-pointer text-xs">
+                <label className="flex items-center justify-between p-3 rounded-md bg-surface-container-low border border-outline-variant/60 cursor-pointer text-xs">
                   <div>
-                    <span className="text-slate-200 font-medium">
+                    <span className="text-on-surface font-medium">
                       Block Duplicate Pending Withdrawals
                     </span>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-outline">
                       Prevent players from submitting another withdrawal while one is pending review.
                     </p>
                   </div>
@@ -1133,7 +1133,7 @@ export function AdminPaymentsSection({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="sbx-min-dep" className="text-slate-300 font-medium">
+                    <label htmlFor="sbx-min-dep" className="text-on-surface-variant font-medium">
                       Min Deposit Credits
                     </label>
                     <input
@@ -1143,11 +1143,11 @@ export function AdminPaymentsSection({
                       max={10000}
                       value={minDepositCredits}
                       onChange={(e) => setMinDepositCredits(Number(e.target.value))}
-                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                      className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-mono text-on-surface"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="sbx-max-dep" className="text-slate-300 font-medium">
+                    <label htmlFor="sbx-max-dep" className="text-on-surface-variant font-medium">
                       Max Deposit Credits
                     </label>
                     <input
@@ -1157,11 +1157,11 @@ export function AdminPaymentsSection({
                       max={100000}
                       value={maxDepositCredits}
                       onChange={(e) => setMaxDepositCredits(Number(e.target.value))}
-                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                      className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-mono text-on-surface"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="sbx-bonus" className="text-slate-300 font-medium">
+                    <label htmlFor="sbx-bonus" className="text-on-surface-variant font-medium">
                       Demo Rewards Bonus (%)
                     </label>
                     <input
@@ -1171,11 +1171,11 @@ export function AdminPaymentsSection({
                       max={50}
                       value={depositRewardBonusPercent}
                       onChange={(e) => setDepositRewardBonusPercent(Number(e.target.value))}
-                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                      className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-mono text-on-surface"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="sbx-min-wdr" className="text-slate-300 font-medium">
+                    <label htmlFor="sbx-min-wdr" className="text-on-surface-variant font-medium">
                       Min Withdrawal Credits
                     </label>
                     <input
@@ -1185,11 +1185,11 @@ export function AdminPaymentsSection({
                       max={10000}
                       value={minWithdrawalCredits}
                       onChange={(e) => setMinWithdrawalCredits(Number(e.target.value))}
-                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                      className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-mono text-on-surface"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="sbx-max-wdr" className="text-slate-300 font-medium">
+                    <label htmlFor="sbx-max-wdr" className="text-on-surface-variant font-medium">
                       Max Withdrawal Credits
                     </label>
                     <input
@@ -1199,7 +1199,7 @@ export function AdminPaymentsSection({
                       max={100000}
                       value={maxWithdrawalCredits}
                       onChange={(e) => setMaxWithdrawalCredits(Number(e.target.value))}
-                      className="px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 font-mono text-white"
+                      className="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-mono text-on-surface"
                     />
                   </div>
                 </div>
@@ -1226,19 +1226,19 @@ export function AdminPaymentsSection({
           role="dialog"
           aria-modal="true"
           aria-label="Inspect dummy deposit screenshot"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/60 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-lg bg-[#141720] border border-tertiary/60 p-4 flex flex-col gap-3">
+          <div className="w-full max-w-md rounded-lg bg-surface-container-lowest border border-tertiary/60 p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <span className="font-mono text-xs text-volt">{inspectScreenshot.txId}</span>
-                <p className="text-xs text-slate-400">{inspectScreenshot.screenshotLabel}</p>
+                <p className="text-xs text-outline">{inspectScreenshot.screenshotLabel}</p>
               </div>
               <button
                 type="button"
                 aria-label="Close screenshot preview"
                 onClick={() => setInspectScreenshot(null)}
-                className="p-1.5 rounded bg-[#1C212E] text-slate-300 hover:text-white cursor-pointer"
+                className="p-1.5 rounded bg-surface-container text-on-surface-variant hover:text-on-surface cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1246,9 +1246,9 @@ export function AdminPaymentsSection({
             <img
               src={inspectScreenshot.screenshotUrl}
               alt={`Simulated payment proof for ${inspectScreenshot.txId}`}
-              className="w-full max-h-72 object-contain rounded bg-[#0B0D12] border border-white/10"
+              className="w-full max-h-72 object-contain rounded bg-background border border-outline-variant/60"
             />
-            <div className="flex items-center justify-between text-xs text-slate-300">
+            <div className="flex items-center justify-between text-xs text-on-surface-variant">
               <span>Ref: {inspectScreenshot.reference}</span>
               <span className="font-mono text-volt">
                 +{inspectScreenshot.amount.toLocaleString('en-IN')} Credits
@@ -1264,18 +1264,18 @@ export function AdminPaymentsSection({
           role="dialog"
           aria-modal="true"
           aria-labelledby="decision-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/60 backdrop-blur-sm"
         >
           <form
             onSubmit={executeDecision}
-            className="w-full max-w-md rounded-lg bg-[#141720] border border-white/20 p-5 flex flex-col gap-4"
+            className="w-full max-w-md rounded-lg bg-surface-container-lowest border border-outline p-5 flex flex-col gap-4"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
               <div>
                 <span className="font-mono text-[11px] uppercase text-tertiary">
                   CONFIRM {decisionModal.action.toUpperCase()}
                 </span>
-                <h3 id="decision-dialog-title" className="font-headline text-lg text-white">
+                <h3 id="decision-dialog-title" className="font-headline text-lg text-on-surface">
                   {decisionModal.action === 'approve'
                     ? `Approve ${decisionModal.request.kind === 'deposit' ? 'Deposit' : 'Withdrawal'}?`
                     : decisionModal.action === 'reject'
@@ -1287,37 +1287,37 @@ export function AdminPaymentsSection({
                 type="button"
                 aria-label="Close confirmation dialog"
                 onClick={() => setDecisionModal(null)}
-                className="p-1.5 rounded bg-[#1C212E] text-slate-300 cursor-pointer"
+                className="p-1.5 rounded bg-surface-container text-on-surface-variant cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-3 rounded-md bg-[#0E1016] border border-white/10 text-xs flex flex-col gap-1.5">
+            <div className="p-3 rounded-md bg-surface-container-low border border-outline-variant/60 text-xs flex flex-col gap-1.5">
               <div className="flex justify-between">
-                <span className="text-slate-400">Player</span>
-                <span className="text-white font-semibold">{decisionModal.request.userName}</span>
+                <span className="text-outline">Player</span>
+                <span className="text-on-surface font-semibold">{decisionModal.request.userName}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Request ID</span>
+                <span className="text-outline">Request ID</span>
                 <span className="font-mono text-tertiary">{decisionModal.request.txId}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Test Credits</span>
+                <span className="text-outline">Test Credits</span>
                 <span className="font-mono text-volt font-semibold">
                   {decisionModal.request.amount.toLocaleString('en-IN')} Credits
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Current Demo Balance</span>
-                <span className="font-mono text-slate-200">
+                <span className="text-outline">Current Demo Balance</span>
+                <span className="font-mono text-on-surface">
                   {decisionModal.playerBalance.toLocaleString('en-IN')} Credits
                 </span>
               </div>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="decision-remark" className="text-xs font-semibold text-slate-300">
+              <label htmlFor="decision-remark" className="text-xs font-semibold text-on-surface-variant">
                 Admin Remarks {decisionModal.action === 'reject' ? '(Required)' : '(Optional)'}
               </label>
               <textarea
@@ -1330,7 +1330,7 @@ export function AdminPaymentsSection({
                     ? 'Explain why this test request is rejected...'
                     : 'Optional verification note...'
                 }
-                className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-xs text-white"
+                className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-xs text-on-surface"
               />
             </div>
 
@@ -1344,7 +1344,7 @@ export function AdminPaymentsSection({
               <button
                 type="button"
                 onClick={() => setDecisionModal(null)}
-                className="px-4 py-2 rounded-md bg-[#1C212E] text-slate-200 text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-md bg-surface-container text-on-surface text-xs font-semibold cursor-pointer"
               >
                 Back
               </button>
@@ -1356,7 +1356,7 @@ export function AdminPaymentsSection({
                     ? 'bg-success text-on-success'
                     : decisionModal.action === 'reject'
                     ? 'bg-error text-on-error'
-                    : 'bg-white/10 text-white border border-white/20'
+                    : 'bg-surface-container text-on-surface border border-outline'
                 }`}
               >
                 {busyAction === decisionModal.request.id

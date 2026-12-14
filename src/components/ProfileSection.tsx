@@ -186,7 +186,7 @@ export function ProfileSection({
       <div className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <div className="flex items-center gap-2">
-            <span className="-rotate-1 inline-flex px-2.5 py-0.5 rounded bg-primary-container text-volt font-label text-label-md border border-volt shadow-[2px_2px_0_0] shadow-tertiary">
+            <span className="-rotate-1 inline-flex px-2.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label text-label-md border border-volt shadow-[2px_2px_0_0] shadow-tertiary">
               PLAYER IDENTITY
             </span>
           </div>
@@ -270,7 +270,7 @@ export function ProfileSection({
             <div className="lg:col-span-7 flex flex-col gap-3">
               <div className="flex items-center gap-3">
                 <span className="w-12 h-12 rounded-full bg-primary-container border-2 border-volt flex items-center justify-center shrink-0">
-                  <Crosshair className="w-6 h-6 text-volt" aria-hidden="true" />
+                  <Crosshair className="w-6 h-6 text-on-primary-container" aria-hidden="true" />
                 </span>
                 <div>
                   <h3 className="font-headline text-title-lg text-on-surface">
@@ -333,7 +333,7 @@ export function ProfileSection({
                     className="w-16 h-16 rounded-full border-2 border-volt shrink-0 object-cover"
                   />
                 ) : (
-                  <div className="w-16 h-16 rounded-full bg-primary-container border-2 border-volt flex items-center justify-center font-headline text-headline-md text-volt shrink-0">
+                  <div className="w-16 h-16 rounded-full bg-primary-container border-2 border-volt flex items-center justify-center font-headline text-headline-md text-on-primary-container shrink-0">
                     {(displayName[0] || 'A').toUpperCase()}
                   </div>
                 )}
@@ -700,7 +700,7 @@ export function ProfileSection({
                           <button
                             type="button"
                             onClick={() => onJumpToSection('tournaments')}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary-container text-volt border border-volt font-label text-label-md whitespace-nowrap cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary-container text-on-primary-container border border-volt font-label text-label-md whitespace-nowrap cursor-pointer"
                           >
                             <Swords className="w-3.5 h-3.5" aria-hidden="true" />
                             Browse Brackets

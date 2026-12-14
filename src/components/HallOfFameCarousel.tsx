@@ -287,7 +287,7 @@ export function HallOfFameCarousel({
           className="p-gutter-xl rounded-md bg-surface-container border-2 border-volt/70 shadow-[5px_5px_0_0] shadow-magenta flex flex-col items-center text-center gap-gutter-md"
         >
           <div className="w-14 h-14 rounded-md bg-primary-container border-2 border-volt shadow-[3px_3px_0_0] shadow-volt flex items-center justify-center -rotate-3">
-            <Trophy className="w-7 h-7 text-volt" aria-hidden="true" />
+            <Trophy className="w-7 h-7 text-on-primary-container" aria-hidden="true" />
           </div>
           <div className="flex flex-col gap-1 max-w-md">
             <h3 className="font-headline text-title-lg text-on-surface">
@@ -403,7 +403,7 @@ export function HallOfFameCarousel({
                               )}
                               <div className="flex items-center gap-2.5 mt-1">
                                 <span className="w-10 h-10 rounded bg-primary-container border-2 border-volt flex items-center justify-center shrink-0">
-                                  <Trophy className="w-5 h-5 text-volt" aria-hidden="true" />
+                                  <Trophy className="w-5 h-5 text-on-primary-container" aria-hidden="true" />
                                 </span>
                                 <div className="min-w-0">
                                   <h3 className="font-headline text-title-lg text-volt truncate">

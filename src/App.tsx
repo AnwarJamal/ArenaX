@@ -1688,7 +1688,7 @@ export default function App() {
                   }
                   className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary-container text-on-primary-container border-2 border-volt shadow-[4px_4px_0_0] shadow-volt hover:-translate-x-0.5 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-volt transition-transform duration-150 whitespace-nowrap cursor-pointer"
                 >
-                  <Swords className="w-4 h-4 text-volt" aria-hidden="true" />
+                  <Swords className="w-4 h-4 text-on-primary-container" aria-hidden="true" />
                   <span className="font-label text-label-lg">Browse Tournaments</span>
                 </button>
 
@@ -1745,7 +1745,7 @@ export default function App() {
                       }
                       className="flex-1 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary-container text-on-primary-container border-2 border-volt shadow-[3px_3px_0_0] shadow-volt cursor-pointer"
                     >
-                      <Swords className="w-4 h-4 text-volt" aria-hidden="true" />
+                      <Swords className="w-4 h-4 text-on-primary-container" aria-hidden="true" />
                       <span className="font-label text-label-lg">Browse Tournaments</span>
                     </button>
                     <button
@@ -2287,7 +2287,7 @@ export default function App() {
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded bg-primary-container text-on-primary-container border-2 border-volt shadow-[3px_3px_0_0] shadow-volt hover:-translate-x-0.5 hover:-translate-y-0.5 transition-transform font-label text-label-lg cursor-pointer"
                   >
                     <span>Explore Free Fire MAX Brackets</span>
-                    <ArrowRight className="w-4 h-4 text-volt" aria-hidden="true" />
+                    <ArrowRight className="w-4 h-4 text-on-primary-container" aria-hidden="true" />
                   </button>
                 </div>
               </div>

@@ -46,7 +46,7 @@ export function Navbar({
           className="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-volt rounded shrink-0 group"
         >
           <span className="w-9 h-9 rounded bg-primary-container border-2 border-volt flex items-center justify-center shadow-[3px_3px_0_0] shadow-volt group-hover:-rotate-6 transition-transform duration-150">
-            <Crosshair className="w-5 h-5 text-volt" aria-hidden="true" />
+            <Crosshair className="w-5 h-5 text-on-primary-container" aria-hidden="true" />
           </span>
           <span className="font-headline text-title-lg text-on-surface tracking-tight whitespace-nowrap shrink-0">
             {isDefaultBrand ? (
@@ -165,7 +165,7 @@ export function Navbar({
           className="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-volt rounded shrink-0"
         >
           <span className="w-8 h-8 rounded bg-primary-container border-2 border-volt flex items-center justify-center shadow-[2px_2px_0_0] shadow-volt">
-            <Crosshair className="w-4 h-4 text-volt" aria-hidden="true" />
+            <Crosshair className="w-4 h-4 text-on-primary-container" aria-hidden="true" />
           </span>
           <span className="font-headline text-title-lg text-on-surface whitespace-nowrap shrink-0">
             {isDefaultBrand ? (

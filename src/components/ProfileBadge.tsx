@@ -39,7 +39,7 @@ export function ProfileBadge({
       : badge === 'staff'
       ? 'bg-tertiary text-on-tertiary border-on-tertiary shadow-[2px_2px_0_0] shadow-primary-container'
       : badge === 'user'
-      ? 'bg-primary-container text-volt border-volt shadow-[2px_2px_0_0] shadow-tertiary'
+      ? 'bg-primary-container text-on-primary-container border-on-primary-container shadow-[2px_2px_0_0] shadow-tertiary'
       : 'bg-surface-container-high text-on-surface-variant border-outline-variant';
 
   const sizeClasses =

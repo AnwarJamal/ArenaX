@@ -289,7 +289,7 @@ export function AdminTournamentsSection({
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
           <div className="relative flex-1 max-w-xs">
             <Search
-              className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
@@ -301,7 +301,7 @@ export function AdminTournamentsSection({
                 setPage(1);
               }}
               placeholder="Search tournament, mode, map..."
-              className="w-full pl-9 pr-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white focus:outline-none focus:border-tertiary"
+              className="w-full pl-9 pr-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-tertiary"
             />
           </div>
           <select
@@ -311,7 +311,7 @@ export function AdminTournamentsSection({
               setStatusFilter(e.target.value as 'all' | AdminTournamentStatus);
               setPage(1);
             }}
-            className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
+            className="px-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
           >
             <option value="all">All Statuses</option>
             <option value="live">Live</option>
@@ -335,11 +335,11 @@ export function AdminTournamentsSection({
       </div>
 
       {/* Tournaments Table */}
-      <div className="rounded-lg bg-[#141720] border border-white/10 overflow-hidden">
+      <div className="rounded-lg bg-surface-container-lowest border border-outline-variant/60 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-white/10 bg-[#181C26]">
+              <tr className="border-b border-outline-variant/60 bg-surface-container-low">
                 <th className="py-3 px-4 font-mono text-xs text-tertiary">TOURNAMENT</th>
                 <th className="py-3 px-4 font-mono text-xs text-tertiary">MODE &amp; MAP</th>
                 <th className="py-3 px-4 font-mono text-xs text-tertiary text-right">FEE</th>
@@ -348,10 +348,10 @@ export function AdminTournamentsSection({
                 <th className="py-3 px-4 font-mono text-xs text-tertiary text-right">ACTIONS</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/10">
+            <tbody className="divide-y divide-outline-variant/40">
               {paged.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-sm text-slate-400">
+                  <td colSpan={6} className="p-8 text-center text-sm text-outline">
                     No tournaments found. Click Create Tournament to add one.
                   </td>
                 </tr>
@@ -359,26 +359,26 @@ export function AdminTournamentsSection({
                 paged.rows.map((t) => {
                   const closed = isRegistrationClosed(t);
                   return (
-                    <tr key={t.id} className="hover:bg-white/[0.02]">
+                    <tr key={t.id} className="hover:bg-surface-container-low/70">
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
                           <img
                             src={t.bannerUrl}
                             alt=""
                             loading="lazy"
-                            className="w-12 h-9 rounded object-cover border border-white/15 shrink-0"
+                            className="w-12 h-9 rounded object-cover border border-outline-variant shrink-0"
                           />
                           <div className="min-w-0">
-                            <p className="font-semibold text-sm text-white truncate">{t.title}</p>
-                            <p className="font-mono text-[11px] text-slate-400">{t.matchDateTimeIst}</p>
+                            <p className="font-semibold text-sm text-on-surface truncate">{t.title}</p>
+                            <p className="font-mono text-[11px] text-outline">{t.matchDateTimeIst}</p>
                           </div>
                         </div>
                       </td>
                       <td className="py-3 px-4">
-                        <p className="text-sm text-slate-200">
+                        <p className="text-sm text-on-surface">
                           {t.format} · {t.mapOrFormat}
                         </p>
-                        <p className="font-mono text-[11px] text-slate-400">
+                        <p className="font-mono text-[11px] text-outline">
                           Reg deadline: {t.registrationClosesAt || 'Open'}
                         </p>
                       </td>
@@ -386,7 +386,7 @@ export function AdminTournamentsSection({
                         {t.entryFeeInr === 0 ? 'FREE' : formatInr(t.entryFeeInr)}
                       </td>
                       <td className="py-3 px-4 text-right font-mono text-xs tabular-nums">
-                        <span className="text-white">
+                        <span className="text-on-surface">
                           {t.registeredSlots}/{t.maxSlots}
                         </span>
                         {closed && (
@@ -404,7 +404,7 @@ export function AdminTournamentsSection({
                               ? 'bg-success/20 text-success border border-success/40'
                               : t.status === 'cancelled'
                               ? 'bg-error/20 text-error border border-error/40'
-                              : 'bg-white/5 text-slate-400 border border-white/15'
+                              : 'bg-surface-container-low text-outline border border-outline-variant'
                           }`}
                         >
                           {t.published ? t.status : 'draft'}
@@ -419,7 +419,7 @@ export function AdminTournamentsSection({
                                 onClick={() => openEditForm(t)}
                                 aria-label={`Edit ${t.title}`}
                                 title="Edit"
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#1C212E] border border-white/15 hover:border-tertiary text-xs text-slate-200 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-tertiary text-xs text-on-surface cursor-pointer"
                               >
                                 <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span className="hidden sm:inline">Edit</span>
@@ -429,7 +429,7 @@ export function AdminTournamentsSection({
                                 onClick={() => void handleDuplicate(t)}
                                 aria-label={`Duplicate ${t.title}`}
                                 title="Duplicate"
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#1C212E] border border-white/15 hover:border-volt text-xs text-volt cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-volt text-xs text-volt cursor-pointer"
                               >
                                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span className="hidden xl:inline">Duplicate</span>
@@ -442,7 +442,7 @@ export function AdminTournamentsSection({
                               onClick={() => setDeleteTarget(t)}
                               aria-label={`Delete ${t.title}`}
                               title="Delete"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#1C212E] border border-white/15 hover:border-error text-xs text-error cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-error text-xs text-error cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               <span className="hidden xl:inline">Delete</span>
@@ -459,7 +459,7 @@ export function AdminTournamentsSection({
         </div>
 
         {/* Pagination */}
-        <div className="px-4 py-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+        <div className="px-4 py-3 border-t border-outline-variant/60 flex items-center justify-between text-xs text-outline">
           <span>
             Showing {paged.rows.length} of {paged.total} tournaments · Page {paged.page} of{' '}
             {paged.totalPages}
@@ -469,7 +469,7 @@ export function AdminTournamentsSection({
               type="button"
               disabled={paged.page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-200 disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1 rounded bg-surface-container border border-outline-variant text-on-surface disabled:opacity-40 cursor-pointer"
             >
               Prev
             </button>
@@ -477,7 +477,7 @@ export function AdminTournamentsSection({
               type="button"
               disabled={paged.page >= paged.totalPages}
               onClick={() => setPage((p) => Math.min(paged.totalPages, p + 1))}
-              className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-200 disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1 rounded bg-surface-container border border-outline-variant text-on-surface disabled:opacity-40 cursor-pointer"
             >
               Next
             </button>
@@ -491,15 +491,15 @@ export function AdminTournamentsSection({
           role="dialog"
           aria-modal="true"
           aria-labelledby="tournament-form-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#1C1512]/60 backdrop-blur-sm"
         >
-          <div className="w-full max-w-5xl rounded-lg bg-[#141720] border border-white/15 p-5 sm:p-6 max-h-[92vh] overflow-y-auto flex flex-col gap-5">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="w-full max-w-5xl rounded-lg bg-surface-container-lowest border border-outline-variant p-5 sm:p-6 max-h-[92vh] overflow-y-auto flex flex-col gap-5">
+            <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
               <div>
                 <span className="font-mono text-[11px] uppercase tracking-wider text-tertiary">
                   EASY TOURNAMENT BUILDER
                 </span>
-                <h2 id="tournament-form-title" className="font-headline text-xl text-white">
+                <h2 id="tournament-form-title" className="font-headline text-xl text-on-surface">
                   {form.id ? `Edit Tournament: ${form.title}` : 'Create New Tournament'}
                 </h2>
               </div>
@@ -507,7 +507,7 @@ export function AdminTournamentsSection({
                 type="button"
                 onClick={() => setFormOpen(false)}
                 aria-label="Close tournament form"
-                className="p-2 rounded-md bg-[#1C212E] text-slate-300 hover:text-white cursor-pointer"
+                className="p-2 rounded-md bg-surface-container text-on-surface-variant hover:text-on-surface cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -520,7 +520,7 @@ export function AdminTournamentsSection({
               {/* Main Form Fields */}
               <div className="lg:col-span-7 flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="t-name" className="text-xs font-semibold text-slate-300">
+                  <label htmlFor="t-name" className="text-xs font-semibold text-on-surface-variant">
                     Tournament Name
                   </label>
                   <input
@@ -530,12 +530,12 @@ export function AdminTournamentsSection({
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                     placeholder="e.g. Bermuda Clash Squad Cup"
-                    className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white focus:outline-none focus:border-tertiary"
+                    className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-tertiary"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="t-desc" className="text-xs font-semibold text-slate-300">
+                  <label htmlFor="t-desc" className="text-xs font-semibold text-on-surface-variant">
                     Description
                   </label>
                   <textarea
@@ -544,13 +544,13 @@ export function AdminTournamentsSection({
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     placeholder="Short overview shown on the tournament details page..."
-                    className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white focus:outline-none focus:border-tertiary"
+                    className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-tertiary"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="t-mode" className="text-xs font-semibold text-slate-300">
+                    <label htmlFor="t-mode" className="text-xs font-semibold text-on-surface-variant">
                       Game Mode
                     </label>
                     <select
@@ -565,7 +565,7 @@ export function AdminTournamentsSection({
                           maxPlayers: computeDefaultPlayers(fmt, prev.maxSlots),
                         }));
                       }}
-                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
+                      className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface"
                     >
                       <option value="Solo">Solo</option>
                       <option value="Duo">Duo</option>
@@ -575,7 +575,7 @@ export function AdminTournamentsSection({
                   </div>
 
                   <div className="flex flex-col gap-1 sm:col-span-2">
-                    <label htmlFor="t-map" className="text-xs font-semibold text-slate-300">
+                    <label htmlFor="t-map" className="text-xs font-semibold text-on-surface-variant">
                       Map Selection
                     </label>
                     <select
@@ -587,7 +587,7 @@ export function AdminTournamentsSection({
                           setForm({ ...form, mapOrFormat: e.target.value });
                         }
                       }}
-                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
+                      className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface"
                     >
                       {FREE_FIRE_MAPS.map((m) => (
                         <option key={m} value={m}>
@@ -602,14 +602,14 @@ export function AdminTournamentsSection({
                       value={form.mapOrFormat}
                       onChange={(e) => setForm({ ...form, mapOrFormat: e.target.value })}
                       placeholder="Map or series format"
-                      className="mt-1 w-full px-3 py-1.5 rounded-md bg-[#0E1016] border border-white/10 text-xs text-slate-300"
+                      className="mt-1 w-full px-3 py-1.5 rounded-md bg-surface-container-low border border-outline-variant/60 text-xs text-on-surface-variant"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="t-datetime" className="text-xs font-semibold text-slate-300">
+                    <label htmlFor="t-datetime" className="text-xs font-semibold text-on-surface-variant">
                       Date &amp; Time (IST)
                     </label>
                     <input
@@ -619,12 +619,12 @@ export function AdminTournamentsSection({
                       value={form.matchDateTimeIst}
                       onChange={(e) => setForm({ ...form, matchDateTimeIst: e.target.value })}
                       placeholder="Dec 20 · 20:00 IST"
-                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm font-mono text-white"
+                      className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm font-mono text-on-surface"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="t-deadline" className="text-xs font-semibold text-slate-300">
+                    <label htmlFor="t-deadline" className="text-xs font-semibold text-on-surface-variant">
                       Registration Deadline
                     </label>
                     <input
@@ -632,14 +632,14 @@ export function AdminTournamentsSection({
                       type="datetime-local"
                       value={form.registrationClosesAt}
                       onChange={(e) => setForm({ ...form, registrationClosesAt: e.target.value })}
-                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm font-mono text-white"
+                      className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm font-mono text-on-surface"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="t-slots" className="text-xs font-semibold text-slate-300">
+                    <label htmlFor="t-slots" className="text-xs font-semibold text-on-surface-variant">
                       Max Teams / Slots
                     </label>
                     <input
@@ -656,12 +656,12 @@ export function AdminTournamentsSection({
                           maxPlayers: computeDefaultPlayers(prev.format, slots),
                         }));
                       }}
-                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm font-mono text-white"
+                      className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm font-mono text-on-surface"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="t-players" className="text-xs font-semibold text-slate-300">
+                    <label htmlFor="t-players" className="text-xs font-semibold text-on-surface-variant">
                       Max Players
                     </label>
                     <input
@@ -671,12 +671,12 @@ export function AdminTournamentsSection({
                       max={2048}
                       value={form.maxPlayers}
                       onChange={(e) => setForm({ ...form, maxPlayers: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm font-mono text-white"
+                      className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm font-mono text-on-surface"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="t-fee" className="text-xs font-semibold text-slate-300">
+                    <label htmlFor="t-fee" className="text-xs font-semibold text-on-surface-variant">
                       Entry Fee (Sandbox Free)
                     </label>
                     <input
@@ -687,12 +687,12 @@ export function AdminTournamentsSection({
                       readOnly
                       value={0}
                       title="Paid tournaments are disabled in Sandbox Mode"
-                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/10 text-sm font-mono text-success opacity-90 cursor-not-allowed"
+                      className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant/60 text-sm font-mono text-success opacity-90 cursor-not-allowed"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label htmlFor="t-status" className="text-xs font-semibold text-slate-300">
+                    <label htmlFor="t-status" className="text-xs font-semibold text-on-surface-variant">
                       Status
                     </label>
                     <select
@@ -701,7 +701,7 @@ export function AdminTournamentsSection({
                       onChange={(e) =>
                         setForm({ ...form, status: e.target.value as AdminTournamentStatus })
                       }
-                      className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
+                      className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface"
                     >
                       <option value="upcoming">Upcoming</option>
                       <option value="live">Live</option>
@@ -713,7 +713,7 @@ export function AdminTournamentsSection({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="t-reward" className="text-xs font-semibold text-slate-300">
+                  <label htmlFor="t-reward" className="text-xs font-semibold text-on-surface-variant">
                     Sponsor Reward / Prize Display
                   </label>
                   <input
@@ -721,12 +721,12 @@ export function AdminTournamentsSection({
                     type="text"
                     value={form.sponsorReward}
                     onChange={(e) => setForm({ ...form, sponsorReward: e.target.value })}
-                    className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
+                    className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="t-rules" className="text-xs font-semibold text-slate-300">
+                  <label htmlFor="t-rules" className="text-xs font-semibold text-on-surface-variant">
                     Tournament Rules
                   </label>
                   <textarea
@@ -734,17 +734,17 @@ export function AdminTournamentsSection({
                     rows={3}
                     value={form.rulesText}
                     onChange={(e) => setForm({ ...form, rulesText: e.target.value })}
-                    className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
+                    className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface"
                   />
                 </div>
 
-                <div className="flex flex-wrap gap-4 text-xs text-slate-300">
+                <div className="flex flex-wrap gap-4 text-xs text-on-surface-variant">
                   <label className="inline-flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.featured}
                       onChange={(e) => setForm({ ...form, featured: e.target.checked })}
-                      className="rounded border-white/20 bg-[#0E1016] text-volt"
+                      className="rounded border-outline bg-surface-container-low text-volt"
                     />
                     Feature on Public Homepage
                   </label>
@@ -753,7 +753,7 @@ export function AdminTournamentsSection({
                       type="checkbox"
                       checked={form.autoCloseOnFull}
                       onChange={(e) => setForm({ ...form, autoCloseOnFull: e.target.checked })}
-                      className="rounded border-white/20 bg-[#0E1016] text-volt"
+                      className="rounded border-outline bg-surface-container-low text-volt"
                     />
                     Auto-close when slots fill
                   </label>
@@ -766,7 +766,7 @@ export function AdminTournamentsSection({
                   BANNER &amp; LIVE CARD PREVIEW
                 </span>
 
-                <div className="rounded-lg bg-[#0E1016] border border-white/15 overflow-hidden">
+                <div className="rounded-lg bg-surface-container-low border border-outline-variant overflow-hidden">
                   <div className="relative">
                     <img
                       src={form.bannerUrl}
@@ -781,21 +781,21 @@ export function AdminTournamentsSection({
                     <span className="font-mono text-[11px] text-tertiary">
                       FREE FIRE MAX · {form.format.toUpperCase()} · {form.mapOrFormat}
                     </span>
-                    <h3 className="font-headline text-lg text-white">
+                    <h3 className="font-headline text-lg text-on-surface">
                       {form.title || 'Untitled Tournament'}
                     </h3>
                     {form.description && (
-                      <p className="text-xs text-slate-400 line-clamp-2">{form.description}</p>
+                      <p className="text-xs text-outline line-clamp-2">{form.description}</p>
                     )}
-                    <div className="pt-2 mt-1 border-t border-white/10 flex items-center justify-between text-xs text-slate-300">
+                    <div className="pt-2 mt-1 border-t border-outline-variant/60 flex items-center justify-between text-xs text-on-surface-variant">
                       <span>{form.matchDateTimeIst}</span>
                       <span className="font-mono text-volt">0 / {form.maxSlots} Slots</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 p-3 rounded-md bg-[#0E1016] border border-white/10">
-                  <label htmlFor="t-banner-url" className="text-xs font-semibold text-slate-300">
+                <div className="flex flex-col gap-2 p-3 rounded-md bg-surface-container-low border border-outline-variant/60">
+                  <label htmlFor="t-banner-url" className="text-xs font-semibold text-on-surface-variant">
                     Banner Image URL or Upload
                   </label>
                   <input
@@ -804,9 +804,9 @@ export function AdminTournamentsSection({
                     value={form.bannerUrl}
                     onChange={(e) => setForm({ ...form, bannerUrl: e.target.value })}
                     placeholder="https://... or upload image below"
-                    className="w-full px-3 py-1.5 rounded bg-[#141720] border border-white/15 text-xs font-mono text-white"
+                    className="w-full px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-xs font-mono text-on-surface"
                   />
-                  <label className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-[#1C212E] border border-tertiary/50 text-tertiary text-xs font-semibold cursor-pointer">
+                  <label className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-surface-container border border-tertiary/50 text-tertiary text-xs font-semibold cursor-pointer">
                     <Upload className="w-4 h-4" aria-hidden="true" />
                     <span>{uploadingBanner ? 'Uploading...' : 'Upload Banner Image (Max 2MB)'}</span>
                     <input
@@ -829,7 +829,7 @@ export function AdminTournamentsSection({
                     type="button"
                     disabled={saving}
                     onClick={(e) => void handleSaveTournament(e, false)}
-                    className="px-4 py-2 rounded-md bg-[#1C212E] border border-white/15 text-slate-200 hover:border-white/30 text-sm font-semibold cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 rounded-md bg-surface-container border border-outline-variant text-on-surface hover:border-outline text-sm font-semibold cursor-pointer disabled:opacity-50"
                   >
                     Save Draft
                   </button>
@@ -853,18 +853,18 @@ export function AdminTournamentsSection({
         <div
           role="alertdialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/60"
         >
-          <div className="max-w-md w-full rounded-lg bg-[#141720] border border-error/60 p-5 flex flex-col gap-4">
-            <h3 className="font-headline text-lg text-white">Delete Tournament?</h3>
-            <p className="text-sm text-slate-300">
+          <div className="max-w-md w-full rounded-lg bg-surface-container-lowest border border-error/60 p-5 flex flex-col gap-4">
+            <h3 className="font-headline text-lg text-on-surface">Delete Tournament?</h3>
+            <p className="text-sm text-on-surface-variant">
               Permanently remove <strong>{deleteTarget.title}</strong> from ArenaX? This action cannot be undone.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-md bg-[#1C212E] text-slate-200 text-sm font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-md bg-surface-container text-on-surface text-sm font-semibold cursor-pointer"
               >
                 Cancel
               </button>

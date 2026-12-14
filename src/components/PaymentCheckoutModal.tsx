@@ -599,7 +599,7 @@ export function PaymentCheckoutModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="checkout-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#1C1512]/60 backdrop-blur-sm"
     >
       <div className="w-full max-w-2xl rounded-lg bg-surface-container border-2 border-primary-container shadow-[6px_6px_0_0] shadow-tertiary p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md max-h-[92vh] overflow-y-auto">
         {/* Header */}

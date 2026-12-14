@@ -57,7 +57,7 @@ export function JoinTournamentModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="join-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/55 backdrop-blur-sm"
     >
       <div className="w-full max-w-lg rounded-lg bg-surface-container border-2 border-volt shadow-[6px_6px_0_0] shadow-magenta p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex items-start justify-between gap-4">
@@ -200,7 +200,7 @@ export function StandingsModal({ tournament, onClose }: StandingsModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="standings-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/55 backdrop-blur-sm"
     >
       <div className="w-full max-w-xl rounded-lg bg-surface-container border-2 border-magenta shadow-[6px_6px_0_0] shadow-tertiary p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex items-start justify-between gap-4">
@@ -391,7 +391,7 @@ export function AuthModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/55 backdrop-blur-sm"
     >
       <div className="w-full max-w-md rounded-lg bg-surface-container border-2 border-volt shadow-[6px_6px_0_0] shadow-magenta p-gutter-lg flex flex-col gap-gutter-md max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4">
@@ -519,7 +519,7 @@ export function AuthModal({
                       className="w-10 h-10 rounded-full border-2 border-volt shrink-0"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-primary-container border-2 border-volt flex items-center justify-center font-headline text-sm text-volt shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-primary-container border-2 border-volt flex items-center justify-center font-headline text-sm text-on-primary-container shrink-0">
                       {(googleUser.email[0] || 'A').toUpperCase()}
                     </div>
                   )}
@@ -702,7 +702,7 @@ export function PolicyModal({ topic, onClose }: PolicyModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="policy-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/55 backdrop-blur-sm"
     >
       <div className="w-full max-w-md rounded-lg bg-surface-container border-2 border-tertiary shadow-[6px_6px_0_0] shadow-magenta p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex items-start justify-between gap-4">
@@ -774,7 +774,7 @@ export function TournamentDetailsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="details-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/55 backdrop-blur-sm"
     >
       <div className="w-full max-w-2xl rounded-lg bg-surface-container border-2 border-tertiary shadow-[6px_6px_0_0] shadow-magenta overflow-hidden flex flex-col max-h-[92vh]">
         <div className="relative h-44 sm:h-52 shrink-0">

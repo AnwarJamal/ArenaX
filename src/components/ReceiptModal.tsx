@@ -33,7 +33,7 @@ export function ReceiptModal({ transaction, onClose }: ReceiptModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="receipt-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/60 backdrop-blur-sm"
     >
       <div className="w-full max-w-lg rounded-lg bg-surface-container border-2 border-tertiary shadow-[6px_6px_0_0] shadow-primary-container p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 border-b border-outline-variant/40 pb-3">

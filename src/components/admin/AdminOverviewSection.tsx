@@ -56,7 +56,7 @@ export function AdminOverviewSection({
       hint: `${kpis.completedMatches} completed matches`,
       icon: CalendarClock,
       accent: 'text-tertiary',
-      border: 'border-white/10',
+      border: 'border-outline-variant/60',
       onClick: () => onNavigateSection('matches'),
     },
     {
@@ -65,7 +65,7 @@ export function AdminOverviewSection({
       hint: 'Published winners & Hall of Fame',
       icon: CheckCircle2,
       accent: 'text-success',
-      border: 'border-white/10',
+      border: 'border-outline-variant/60',
       onClick: () => onNavigateSection('leaderboards'),
     },
     {
@@ -73,8 +73,8 @@ export function AdminOverviewSection({
       value: String(kpis.pendingApprovals),
       hint: `${kpis.pendingPayments} payment/withdrawal reqs · ${kpis.openReports} reports`,
       icon: ClipboardCheck,
-      accent: kpis.pendingApprovals > 0 ? 'text-warning' : 'text-slate-300',
-      border: kpis.pendingApprovals > 0 ? 'border-warning/40' : 'border-white/10',
+      accent: kpis.pendingApprovals > 0 ? 'text-warning' : 'text-on-surface-variant',
+      border: kpis.pendingApprovals > 0 ? 'border-warning/40' : 'border-outline-variant/60',
       onClick: () =>
         onNavigateSection(
           kpis.pendingPayments > 0 && canManagePayments ? 'transactions' : 'players_teams'
@@ -85,12 +85,12 @@ export function AdminOverviewSection({
   return (
     <div className="flex flex-col gap-6">
       {/* Quick-Action Strip */}
-      <section className="p-4 sm:p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-wrap items-center justify-between gap-4">
+      <section className="p-4 sm:p-5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="font-mono text-[11px] uppercase tracking-wider text-tertiary">
             QUICK ACTIONS
           </span>
-          <h2 className="font-headline text-lg text-white">
+          <h2 className="font-headline text-lg text-on-surface">
             Manage Free Fire MAX Operations
           </h2>
         </div>
@@ -110,7 +110,7 @@ export function AdminOverviewSection({
             <button
               type="button"
               onClick={() => onQuickAction('announce_match')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#1C212E] border border-tertiary/50 text-tertiary hover:bg-tertiary/10 font-semibold text-sm cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-surface-container border border-tertiary/50 text-tertiary hover:bg-tertiary/10 font-semibold text-sm cursor-pointer"
             >
               <Swords className="w-4 h-4" aria-hidden="true" />
               Announce Match
@@ -120,7 +120,7 @@ export function AdminOverviewSection({
             <button
               type="button"
               onClick={() => onQuickAction('publish_results')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#1C212E] border border-white/20 text-white hover:border-volt font-semibold text-sm cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-surface-container border border-outline text-on-surface hover:border-volt font-semibold text-sm cursor-pointer"
             >
               <Award className="w-4 h-4 text-volt" aria-hidden="true" />
               Publish Results
@@ -130,7 +130,7 @@ export function AdminOverviewSection({
             <button
               type="button"
               onClick={() => onNavigateSection('transactions')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#1C212E] border border-volt/40 text-volt hover:bg-volt/10 font-semibold text-sm cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-surface-container border border-volt/40 text-volt hover:bg-volt/10 font-semibold text-sm cursor-pointer"
             >
               <Wallet className="w-4 h-4" aria-hidden="true" />
               Payments &amp; Requests
@@ -153,16 +153,16 @@ export function AdminOverviewSection({
               key={card.label}
               type="button"
               onClick={card.onClick}
-              className={`text-left p-4 rounded-lg bg-[#141720] border ${card.border} hover:border-volt/60 transition-colors flex flex-col gap-2 cursor-pointer`}
+              className={`text-left p-4 rounded-lg bg-surface-container-lowest border ${card.border} hover:border-volt/60 transition-colors flex flex-col gap-2 cursor-pointer`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-400">{card.label}</span>
+                <span className="text-xs font-medium text-outline">{card.label}</span>
                 <Icon className={`w-4 h-4 shrink-0 ${card.accent}`} aria-hidden="true" />
               </div>
               <span className={`font-headline text-2xl font-bold tabular-nums ${card.accent}`}>
                 {card.value}
               </span>
-              <span className="font-mono text-[11px] text-slate-400 truncate">{card.hint}</span>
+              <span className="font-mono text-[11px] text-outline truncate">{card.hint}</span>
             </button>
           );
         })}
@@ -170,11 +170,11 @@ export function AdminOverviewSection({
 
       {/* Recent Activities + Broadcast Notifications */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className="p-4 sm:p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-3">
+        <section className="p-4 sm:p-5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-tertiary" aria-hidden="true" />
-              <h2 className="font-headline text-base text-white">Recent Activities</h2>
+              <h2 className="font-headline text-base text-on-surface">Recent Activities</h2>
             </div>
             <button
               type="button"
@@ -184,24 +184,24 @@ export function AdminOverviewSection({
               View Audit Logs
             </button>
           </div>
-          <div className="flex flex-col divide-y divide-white/10">
+          <div className="flex flex-col divide-y divide-outline-variant/40">
             {auditLogs.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">
+              <p className="py-8 text-center text-sm text-outline">
                 No recent administrative activities yet.
               </p>
             ) : (
               auditLogs.slice(0, 6).map((log) => (
                 <div key={log.id} className="py-2.5 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-white truncate">
+                    <p className="text-sm font-medium text-on-surface truncate">
                       {log.action.replace(/_/g, ' ')} ·{' '}
                       <span className="text-tertiary">{log.target}</span>
                     </p>
-                    <p className="text-xs text-slate-400 truncate">
+                    <p className="text-xs text-outline truncate">
                       {log.actorName} — {log.details}
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">
+                  <span className="font-mono text-[11px] text-outline shrink-0 tabular-nums">
                     {new Date(log.timestamp).toLocaleTimeString('en-IN', {
                       hour: '2-digit',
                       minute: '2-digit',
@@ -213,11 +213,11 @@ export function AdminOverviewSection({
           </div>
         </section>
 
-        <section className="p-4 sm:p-5 rounded-lg bg-[#141720] border border-white/10 flex flex-col gap-3">
+        <section className="p-4 sm:p-5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-volt" aria-hidden="true" />
-              <h2 className="font-headline text-base text-white">Recent Notifications</h2>
+              <h2 className="font-headline text-base text-on-surface">Recent Notifications</h2>
             </div>
             <button
               type="button"
@@ -227,19 +227,19 @@ export function AdminOverviewSection({
               Send Notification
             </button>
           </div>
-          <div className="flex flex-col divide-y divide-white/10">
+          <div className="flex flex-col divide-y divide-outline-variant/40">
             {announcements.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">
+              <p className="py-8 text-center text-sm text-outline">
                 No player announcements sent yet.
               </p>
             ) : (
               announcements.slice(0, 5).map((item) => (
                 <div key={item.id} className="py-2.5 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{item.title}</p>
-                    <p className="text-xs text-slate-400 line-clamp-1">{item.message}</p>
+                    <p className="text-sm font-medium text-on-surface truncate">{item.title}</p>
+                    <p className="text-xs text-outline line-clamp-1">{item.message}</p>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-[#1C212E] border border-white/10 font-mono text-[10px] text-tertiary uppercase shrink-0">
+                  <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant/60 font-mono text-[10px] text-tertiary uppercase shrink-0">
                     {item.category}
                   </span>
                 </div>

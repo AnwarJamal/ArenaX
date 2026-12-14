@@ -237,14 +237,14 @@ export function AdminPaymentDashboard({
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-dashboard-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#1C1512]/60 backdrop-blur-sm"
     >
       <div className="w-full max-w-6xl rounded-lg bg-surface-container border-2 border-tertiary shadow-[6px_6px_0_0] shadow-primary-container p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md max-h-[94vh] overflow-y-auto">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/40 pb-3">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded bg-primary-container border-2 border-volt flex items-center justify-center shadow-[2px_2px_0_0] shadow-volt">
-              <ShieldCheck className="w-5 h-5 text-volt" aria-hidden="true" />
+              <ShieldCheck className="w-5 h-5 text-on-primary-container" aria-hidden="true" />
             </span>
             <div>
               <span className="font-label text-label-md text-tertiary">

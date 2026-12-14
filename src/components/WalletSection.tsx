@@ -588,7 +588,7 @@ export function WalletSection({
                       onClick={() => setHistoryFilter(item.id)}
                       className={`px-3 py-1 rounded border font-label text-xs cursor-pointer ${
                         historyFilter === item.id
-                          ? 'bg-primary-container text-volt border-volt'
+                          ? 'bg-primary-container text-on-primary-container border-volt'
                           : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface'
                       }`}
                     >
@@ -1203,7 +1203,7 @@ export function WalletSection({
           role="dialog"
           aria-modal="true"
           aria-label="Simulated payment screenshot preview"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/60 backdrop-blur-sm"
         >
           <div className="w-full max-w-md rounded-lg bg-surface-container border-2 border-tertiary p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">

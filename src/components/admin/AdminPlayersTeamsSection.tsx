@@ -227,7 +227,7 @@ export function AdminPlayersTeamsSection({
     <div className="flex flex-col gap-5">
       {/* Players | Teams Switcher + Search/Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex p-1 rounded-md bg-[#141720] border border-white/10">
+        <div className="inline-flex p-1 rounded-md bg-surface-container-lowest border border-outline-variant/60">
           <button
             type="button"
             onClick={() => {
@@ -238,7 +238,7 @@ export function AdminPlayersTeamsSection({
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold cursor-pointer ${
               activeTab === 'players'
                 ? 'bg-volt text-on-volt'
-                : 'text-slate-300 hover:text-white'
+                : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -254,7 +254,7 @@ export function AdminPlayersTeamsSection({
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold cursor-pointer ${
               activeTab === 'teams'
                 ? 'bg-tertiary text-on-tertiary'
-                : 'text-slate-300 hover:text-white'
+                : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             <Users className="w-3.5 h-3.5" aria-hidden="true" />
@@ -265,7 +265,7 @@ export function AdminPlayersTeamsSection({
         <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
           <div className="relative flex-1 min-w-[200px] max-w-xs">
             <Search
-              className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
@@ -281,7 +281,7 @@ export function AdminPlayersTeamsSection({
                   ? 'Search player, FF UID, team...'
                   : 'Search team, captain IGN, UID...'
               }
-              className="w-full pl-9 pr-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white focus:outline-none focus:border-tertiary"
+              className="w-full pl-9 pr-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-tertiary"
             />
           </div>
 
@@ -293,7 +293,7 @@ export function AdminPlayersTeamsSection({
                 setTournamentFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white max-w-[200px]"
+              className="px-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-sm text-on-surface max-w-[200px]"
             >
               <option value="all">All Tournaments</option>
               {tournaments.map((t) => (
@@ -311,7 +311,7 @@ export function AdminPlayersTeamsSection({
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
+            className="px-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
           >
             <option value="all">All Statuses</option>
             {activeTab === 'players' ? (
@@ -343,7 +343,7 @@ export function AdminPlayersTeamsSection({
                 );
                 setPage(1);
               }}
-              className="px-3 py-2 rounded-md bg-[#141720] border border-white/15 text-sm text-white"
+              className="px-3 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-sm text-on-surface"
             >
               <option value="all">All Badges</option>
               <option value="owner">Owner Badge</option>
@@ -357,11 +357,11 @@ export function AdminPlayersTeamsSection({
 
       {/* Owner Badge Governance Bar */}
       {activeTab === 'players' && (
-        <div className="px-4 py-2.5 rounded-md bg-[#141720] border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+        <div className="px-4 py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant/60 flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
           <span>
             <strong className="text-volt">BADGE SYSTEM:</strong> Owner-verified badges appear on the top-left corner of player profiles.
           </span>
-          <span className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${canVerifyBadge ? 'text-volt' : 'text-slate-400'}`}>
+          <span className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${canVerifyBadge ? 'text-volt' : 'text-outline'}`}>
             <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             {canVerifyBadge
               ? 'Owner Active: Verify, grant & remove roles'
@@ -372,11 +372,11 @@ export function AdminPlayersTeamsSection({
 
       {/* Players Table */}
       {activeTab === 'players' && (
-        <div className="rounded-lg bg-[#141720] border border-white/10 overflow-hidden">
+        <div className="rounded-lg bg-surface-container-lowest border border-outline-variant/60 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-white/10 bg-[#181C26]">
+                <tr className="border-b border-outline-variant/60 bg-surface-container-low">
                   <th className="py-3 px-4 font-mono text-xs text-tertiary">PLAYER NAME</th>
                   <th className="py-3 px-4 font-mono text-xs text-tertiary">FREE FIRE UID</th>
                   <th className="py-3 px-4 font-mono text-xs text-tertiary">TEAM &amp; EVENT</th>
@@ -386,18 +386,18 @@ export function AdminPlayersTeamsSection({
                   <th className="py-3 px-4 font-mono text-xs text-tertiary text-right">ACTIONS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/10">
+              <tbody className="divide-y divide-outline-variant/40">
                 {pagedPlayers.rows.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 px-4 text-center text-sm text-slate-400">
+                    <td colSpan={7} className="py-10 px-4 text-center text-sm text-outline">
                       No matching players found.
                     </td>
                   </tr>
                 ) : (
                   pagedPlayers.rows.map((p) => (
-                    <tr key={p.id} className="hover:bg-white/[0.02]">
+                    <tr key={p.id} className="hover:bg-surface-container-low/70">
                       <td className="py-3 px-4">
-                        <div className="relative pt-2.5 pl-2 pr-2.5 pb-1.5 rounded bg-[#0E1016] border border-white/10 inline-flex items-center gap-2.5 min-w-[180px]">
+                        <div className="relative pt-2.5 pl-2 pr-2.5 pb-1.5 rounded bg-surface-container-low border border-outline-variant/60 inline-flex items-center gap-2.5 min-w-[180px]">
                           <ProfileBadge
                             badge={p.badge ?? null}
                             corner
@@ -406,8 +406,8 @@ export function AdminPlayersTeamsSection({
                             cornerClassName="-top-2 -left-1.5"
                           />
                           <div className="min-w-0">
-                            <div className="font-semibold text-sm text-white truncate">{p.ign}</div>
-                            <div className="font-mono text-[11px] text-slate-400 truncate">
+                            <div className="font-semibold text-sm text-on-surface truncate">{p.ign}</div>
+                            <div className="font-mono text-[11px] text-outline truncate">
                               {p.email}
                             </div>
                           </div>
@@ -421,14 +421,14 @@ export function AdminPlayersTeamsSection({
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-slate-200">
+                      <td className="py-3 px-4 font-mono text-xs text-on-surface">
                         {p.gameUid || '—'}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="text-sm text-white">{p.teamName}</div>
-                        <div className="text-xs text-slate-400">{p.tournamentTitle}</div>
+                        <div className="text-sm text-on-surface">{p.teamName}</div>
+                        <div className="text-xs text-outline">{p.tournamentTitle}</div>
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-slate-400 whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono text-xs text-outline whitespace-nowrap">
                         {new Date(p.joinedAt).toLocaleDateString('en-IN', {
                           day: '2-digit',
                           month: 'short',
@@ -452,7 +452,7 @@ export function AdminPlayersTeamsSection({
                                       : opt === 'staff'
                                       ? 'bg-tertiary text-on-tertiary border-tertiary'
                                       : 'bg-primary-container text-volt border-volt'
-                                    : 'bg-[#0E1016] text-slate-400 border-white/15 hover:text-white'
+                                    : 'bg-surface-container-low text-outline border-outline-variant hover:text-on-surface'
                                 }`}
                               >
                                 {opt}
@@ -530,7 +530,7 @@ export function AdminPlayersTeamsSection({
                                 reason: '',
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-300 hover:border-warning text-xs font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:border-warning text-xs font-semibold cursor-pointer"
                           >
                             <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                             Reject
@@ -553,7 +553,7 @@ export function AdminPlayersTeamsSection({
                             <button
                               type="button"
                               onClick={() => void resetDeviceLock(p.id)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#1C212E] border border-tertiary/40 text-tertiary text-xs cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container border border-tertiary/40 text-tertiary text-xs cursor-pointer"
                               title="Reset single-device lock"
                             >
                               <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
@@ -569,7 +569,7 @@ export function AdminPlayersTeamsSection({
                                   reason: '',
                                 })
                               }
-                              className="px-2 py-1 rounded bg-[#1C212E] border border-error/40 text-error text-xs cursor-pointer"
+                              className="px-2 py-1 rounded bg-surface-container border border-error/40 text-error text-xs cursor-pointer"
                             >
                               Ban
                             </button>
@@ -587,11 +587,11 @@ export function AdminPlayersTeamsSection({
 
       {/* Teams Table */}
       {activeTab === 'teams' && (
-        <div className="rounded-lg bg-[#141720] border border-white/10 overflow-hidden">
+        <div className="rounded-lg bg-surface-container-lowest border border-outline-variant/60 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-white/10 bg-[#181C26]">
+                <tr className="border-b border-outline-variant/60 bg-surface-container-low">
                   <th className="py-3 px-4 font-mono text-xs text-tertiary">TEAM NAME</th>
                   <th className="py-3 px-4 font-mono text-xs text-tertiary">CAPTAIN &amp; UID</th>
                   <th className="py-3 px-4 font-mono text-xs text-tertiary">TOURNAMENT</th>
@@ -600,26 +600,26 @@ export function AdminPlayersTeamsSection({
                   <th className="py-3 px-4 font-mono text-xs text-tertiary text-right">ROSTER</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/10">
+              <tbody className="divide-y divide-outline-variant/40">
                 {pagedTeams.rows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 px-4 text-center text-sm text-slate-400">
+                    <td colSpan={6} className="py-10 px-4 text-center text-sm text-outline">
                       No matching teams registered yet.
                     </td>
                   </tr>
                 ) : (
                   pagedTeams.rows.map((t) => (
-                    <tr key={t.id} className="hover:bg-white/[0.02]">
+                    <tr key={t.id} className="hover:bg-surface-container-low/70">
                       <td className="py-3 px-4">
-                        <p className="font-semibold text-sm text-white">{t.name}</p>
-                        <p className="font-mono text-[11px] text-slate-400">{t.groupName}</p>
+                        <p className="font-semibold text-sm text-on-surface">{t.name}</p>
+                        <p className="font-mono text-[11px] text-outline">{t.groupName}</p>
                       </td>
                       <td className="py-3 px-4">
-                        <p className="text-sm text-slate-200">{t.captainIgn}</p>
+                        <p className="text-sm text-on-surface">{t.captainIgn}</p>
                         <p className="font-mono text-[11px] text-tertiary">{t.captainUid}</p>
                       </td>
-                      <td className="py-3 px-4 text-sm text-slate-300">{t.tournamentTitle}</td>
-                      <td className="py-3 px-4 font-mono text-xs text-white">
+                      <td className="py-3 px-4 text-sm text-on-surface-variant">{t.tournamentTitle}</td>
+                      <td className="py-3 px-4 font-mono text-xs text-on-surface">
                         {t.members.length} player{t.members.length === 1 ? '' : 's'}
                       </td>
                       <td className="py-3 px-4">
@@ -629,7 +629,7 @@ export function AdminPlayersTeamsSection({
                           onChange={(e) =>
                             void updateTeam(t.id, { status: e.target.value as TeamRecord['status'] })
                           }
-                          className="px-2.5 py-1 rounded bg-[#0E1016] border border-white/15 text-xs text-white"
+                          className="px-2.5 py-1 rounded bg-surface-container-low border border-outline-variant text-xs text-on-surface"
                         >
                           <option value="approved">Approved</option>
                           <option value="pending">Pending</option>
@@ -641,7 +641,7 @@ export function AdminPlayersTeamsSection({
                         <button
                           type="button"
                           onClick={() => setInspectTeam(t)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#1C212E] border border-tertiary/40 text-tertiary text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container border border-tertiary/40 text-tertiary text-xs font-semibold cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                           View Members
@@ -657,7 +657,7 @@ export function AdminPlayersTeamsSection({
       )}
 
       {/* Pagination Bar */}
-      <div className="px-4 py-3 rounded-lg bg-[#141720] border border-white/10 flex items-center justify-between text-xs text-slate-400">
+      <div className="px-4 py-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60 flex items-center justify-between text-xs text-outline">
         <span>
           Showing {currentPaged.rows.length} of {currentPaged.total}{' '}
           {activeTab === 'players' ? 'players' : 'teams'} · Page {currentPaged.page} of{' '}
@@ -668,7 +668,7 @@ export function AdminPlayersTeamsSection({
             type="button"
             disabled={currentPaged.page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-200 disabled:opacity-40 cursor-pointer"
+            className="px-2.5 py-1 rounded bg-surface-container border border-outline-variant text-on-surface disabled:opacity-40 cursor-pointer"
           >
             Prev
           </button>
@@ -676,7 +676,7 @@ export function AdminPlayersTeamsSection({
             type="button"
             disabled={currentPaged.page >= currentPaged.totalPages}
             onClick={() => setPage((p) => Math.min(currentPaged.totalPages, p + 1))}
-            className="px-2.5 py-1 rounded bg-[#1C212E] border border-white/15 text-slate-200 disabled:opacity-40 cursor-pointer"
+            className="px-2.5 py-1 rounded bg-surface-container border border-outline-variant text-on-surface disabled:opacity-40 cursor-pointer"
           >
             Next
           </button>
@@ -689,15 +689,15 @@ export function AdminPlayersTeamsSection({
           role="dialog"
           aria-modal="true"
           aria-labelledby="team-members-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/60"
         >
-          <div className="max-w-lg w-full rounded-lg bg-[#141720] border border-tertiary/50 p-5 flex flex-col gap-4">
-            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="max-w-lg w-full rounded-lg bg-surface-container-lowest border border-tertiary/50 p-5 flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-3 border-b border-outline-variant/60 pb-3">
               <div>
                 <span className="font-mono text-xs text-tertiary">
                   {inspectTeam.tournamentTitle} · {inspectTeam.groupName}
                 </span>
-                <h3 id="team-members-title" className="font-headline text-lg text-white">
+                <h3 id="team-members-title" className="font-headline text-lg text-on-surface">
                   {inspectTeam.name} Roster
                 </h3>
               </div>
@@ -705,7 +705,7 @@ export function AdminPlayersTeamsSection({
                 type="button"
                 onClick={() => setInspectTeam(null)}
                 aria-label="Close team roster"
-                className="p-1.5 rounded bg-[#1C212E] text-slate-300 hover:text-white cursor-pointer"
+                className="p-1.5 rounded bg-surface-container text-on-surface-variant hover:text-on-surface cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -715,13 +715,13 @@ export function AdminPlayersTeamsSection({
               {inspectTeam.members.map((m) => (
                 <div
                   key={`${m.gameUid}-${m.ign}`}
-                  className="p-3 rounded-md bg-[#0E1016] border border-white/10 flex items-center justify-between gap-2"
+                  className="p-3 rounded-md bg-surface-container-low border border-outline-variant/60 flex items-center justify-between gap-2"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-white">{m.ign}</p>
+                    <p className="text-sm font-semibold text-on-surface">{m.ign}</p>
                     <p className="font-mono text-xs text-tertiary">UID: {m.gameUid}</p>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-[#1C212E] border border-white/10 font-mono text-[11px] text-volt">
+                  <span className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant/60 font-mono text-[11px] text-volt">
                     {m.role}
                   </span>
                 </div>
@@ -746,16 +746,16 @@ export function AdminPlayersTeamsSection({
         <div
           role="alertdialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1512]/60"
         >
-          <div className="max-w-md w-full rounded-lg bg-[#141720] border border-error/60 p-5 flex flex-col gap-4">
+          <div className="max-w-md w-full rounded-lg bg-surface-container-lowest border border-error/60 p-5 flex flex-col gap-4">
             <div className="flex items-center gap-2">
               <ShieldAlert className="w-5 h-5 text-error" aria-hidden="true" />
-              <h3 className="font-headline text-lg text-white">
+              <h3 className="font-headline text-lg text-on-surface">
                 Confirm {destructiveAction.type.toUpperCase()}: {destructiveAction.player.ign}
               </h3>
             </div>
-            <p className="text-sm text-slate-300">
+            <p className="text-sm text-on-surface-variant">
               {destructiveAction.type === 'disqualified'
                 ? `This will disqualify ${destructiveAction.player.ign} (${destructiveAction.player.teamName}) and revoke match room access.`
                 : destructiveAction.type === 'rejected'
@@ -773,7 +773,7 @@ export function AdminPlayersTeamsSection({
                   className={`flex-1 py-1.5 rounded text-xs font-semibold border cursor-pointer ${
                     destructiveAction.type === 'suspended'
                       ? 'bg-warning text-on-warning border-warning'
-                      : 'bg-[#0E1016] text-slate-300 border-white/15'
+                      : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
                   }`}
                 >
                   Suspend
@@ -786,7 +786,7 @@ export function AdminPlayersTeamsSection({
                   className={`flex-1 py-1.5 rounded text-xs font-semibold border cursor-pointer ${
                     destructiveAction.type === 'banned'
                       ? 'bg-error text-on-error border-error'
-                      : 'bg-[#0E1016] text-slate-300 border-white/15'
+                      : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
                   }`}
                 >
                   Permanent Ban
@@ -801,14 +801,14 @@ export function AdminPlayersTeamsSection({
                 setDestructiveAction({ ...destructiveAction, reason: e.target.value })
               }
               placeholder="Optional reason / marshal note..."
-              className="w-full px-3 py-2 rounded-md bg-[#0E1016] border border-white/15 text-sm text-white"
+              className="w-full px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-sm text-on-surface"
             />
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDestructiveAction(null)}
-                className="px-4 py-2 rounded-md bg-[#1C212E] text-slate-200 text-sm font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-md bg-surface-container text-on-surface text-sm font-semibold cursor-pointer"
               >
                 Cancel
               </button>

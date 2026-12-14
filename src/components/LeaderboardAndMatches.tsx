@@ -157,7 +157,7 @@ export function LeaderboardAndMatches({
         {registeredMatches.length === 0 ? (
           <div className="p-gutter-xl rounded-md bg-surface-container border-2 border-primary-container shadow-[5px_5px_0_0] shadow-tertiary flex flex-col items-center text-center gap-gutter-md">
             <div className="w-14 h-14 rounded-md bg-primary-container border-2 border-volt shadow-[3px_3px_0_0] shadow-volt flex items-center justify-center -rotate-3">
-              <Trophy className="w-7 h-7 text-volt" aria-hidden="true" />
+              <Trophy className="w-7 h-7 text-on-primary-container" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-1 max-w-md">
               <h3 className="font-headline text-title-lg text-on-surface">No Active Tournament Slots</h3>
